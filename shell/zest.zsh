@@ -24,7 +24,7 @@ typeset -g _zest_seq=0
 typeset -g _zest_last=""
 typeset -g _zest_retry_at=0
 typeset -g _zest_ask_position=0
-[[ "$TERM_PROGRAM" == ghostty || -n "$ZEST_ASK_POSITION" ]] && _zest_ask_position=1
+[[ "$TERM_PROGRAM" == ghostty || "$TERM_PROGRAM" == rex || -n "$ZEST_ASK_POSITION" ]] && _zest_ask_position=1
 typeset -gx ZEST_SESSION="$$-$RANDOM"
 
 # Settings written by Zest.app.
@@ -115,7 +115,7 @@ _zest_redraw() {
   _zest_line && _zest_write "line"$'\x1f'"$REPLY"
 }
 
-# Terminals that don't tell macOS where their text cursor is (Ghostty) get asked
+# Terminals that don't tell macOS where their text cursor is (Ghostty, Rex) get asked
 # directly with CSI 6n: when you start typing a line, and when the window size
 # changes. Keys typed while we wait for the answer are put back.
 typeset -g _zest_where_size=""

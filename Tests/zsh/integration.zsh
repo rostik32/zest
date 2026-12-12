@@ -65,10 +65,11 @@ check "escape closes the popup, so Tab does not insert" "g|i|t| |c|h|e|c|"$'\e'"
 check "folders" "c|d| |S|o|u|r|"$'\t' "cd Sources/"
 check "option" "l|s| |-|-|c|o|l|"$'\t' "ls --color="
 
-# Terminals like Ghostty are asked where the cursor is (CSI 6n). Keys typed before
-# the terminal answers must not get lost.
+# Terminals like Ghostty and Rex are asked where the cursor is (CSI 6n). Keys typed
+# before the terminal answers must not get lost.
 check_position() {
-  start_shell ZEST_ASK_POSITION=1
+  local name=$1 env=$2 row=$3 col=$4
+  start_shell "$env"
   : > "$dump"
   local out="" chunk i
   zpty -w -n z g
@@ -78,13 +79,13 @@ check_position() {
     sleep 0.05
   done
   if [[ $out != *$'\e[6n'* ]]; then
-    print "FAIL position: the shell did not ask for the cursor position"
+    print "FAIL $name: the shell did not ask for the cursor position"
     (( failures++ ))
     return
   fi
   zpty -w -n z i
   zpty -w -n z t
-  zpty -w -n z $'\e[5;3R'
+  zpty -w -n z $'\e['"${row};${col}R"
   for key in " " c h; do
     sleep 0.08
     zpty -r -t z _ 2>/dev/null
@@ -95,16 +96,17 @@ check_position() {
   sleep 0.3
   local got=$(<"$dump")
   if [[ "$got" != "git ch" ]]; then
-    print "FAIL position: keys typed while waiting got lost: [$got]"
+    print "FAIL $name: keys typed while waiting got lost: [$got]"
     (( failures++ ))
-  elif ! grep -q "^position 5;3 at 0 of " "${socket:h}/server.log"; then
-    print "FAIL position: the app did not get the position"
+  elif ! grep -q "^position ${row};${col} at 0 of " "${socket:h}/server.log"; then
+    print "FAIL $name: the app did not get the position"
     (( failures++ ))
   else
-    print "ok   position query keeps typed-ahead keys"
+    print "ok   $name"
   fi
 }
-check_position
+check_position "position query keeps typed-ahead keys" "ZEST_ASK_POSITION=1" 5 3
+check_position "TERM_PROGRAM=rex queries cursor position" "TERM_PROGRAM=rex" 6 4
 
 zpty -d z 2>/dev/null
 (( failures == 0 )) && print "all zsh tests passed" || print "$failures zsh test(s) failed"
