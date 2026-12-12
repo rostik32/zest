@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.10 — 2026-12-12
+
+- zest works in the Rex terminal. Before, the popup never opened there; now it opens under the
+  cursor, which Rex reports the way Ghostty does. Thanks to @pazhanir! (#25)
+- Multiline commands are sent to zest intact. Pasted commands with line breaks reached the app
+  with the text `$'\x1e'` in place of each line break. Thanks to @michael-j-morgan! (#26)
+- Suggestions for the `zest` command itself: its subcommands, options, themes and spec files.
+  Thanks to @dtjm for asking! (#9)
+
 ## 0.1.9 — 2026-12-05
 
 - Only the inline suggestion after the cursor is greyed out. Before, the first characters of the

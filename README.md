@@ -45,7 +45,7 @@ small native app instead of a web view with a terminal proxy in front of every s
 
 - macOS 14 Sonoma or later, on Apple silicon (M1 or newer)
 - **zsh**, the default macOS shell. bash and fish are not supported.
-- Terminal.app, iTerm2, Ghostty, VS Code or Cursor. Other terminals work if they report the text
+- Terminal.app, iTerm2, Ghostty, Rex, VS Code or Cursor. Other terminals work if they report the text
   cursor through macOS Accessibility.
 
 ## Install
@@ -225,10 +225,10 @@ cloud service, and it does not wrap your terminal in a proxy.
 
 ### Which terminals does it work in?
 
-Terminal.app, iTerm2, Ghostty, VS Code and Cursor are tested. Other terminals work if they report
+Terminal.app, iTerm2, Ghostty, Rex, VS Code and Cursor are tested. Other terminals work if they report
 the position of the text cursor through macOS Accessibility. For one that doesn't, add
 `export ZEST_ASK_POSITION=1` before the zest lines in `~/.zshrc`: the shell then asks the terminal
-where the cursor is, as it does in Ghostty.
+where the cursor is, as it does in Ghostty and Rex.
 Reports for other terminals are welcome in [issues](https://github.com/rostik32/zest/issues).
 
 ### Does it support bash or fish, or Intel Macs?
