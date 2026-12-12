@@ -1,0 +1,179 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/rostik32/zest/main/schema/spec.schema.json
+# zest itself. Written by hand from `zest --help`; keep it in step with Sources/zest.
+name: zest
+description: Autocomplete popup for zsh on macOS
+options:
+  - name: [-h, --help]
+    description: Show help
+    isPersistent: true
+  - name: --version
+    description: Show the version
+subcommands:
+  - name: doctor
+    description: Check that zest is set up correctly
+
+  - name: complete
+    description: Print the suggestions for a command line
+    args:
+      name: buffer
+      description: The command line, as typed
+    options:
+      - name: --cursor
+        description: Cursor position (default is the end of the line)
+        args:
+          name: position
+      - name: --cwd
+        description: Working directory (default is the current one)
+        args:
+          name: folder
+          template: folders
+      - name: --limit
+        description: How many suggestions to print (default 20)
+        args:
+          name: count
+      - name: --specs
+        description: Extra spec folder, searched first
+        isRepeatable: true
+        args:
+          name: folder
+          template: folders
+
+  - name: validate
+    description: Check that spec files load, and report mistakes
+    args:
+      name: paths
+      description: Spec files or folders (default is ~/.config/zest/specs)
+      isOptional: true
+      isVariadic: true
+      generators:
+        template: filepaths
+        filter:
+          extensions: [yaml, yml]
+    options:
+      - name: --quiet
+        description: Only print problems
+      - name: --deep
+        description: Also type typical command lines for each spec and check the suggestions
+
+  - name: gen
+    description: Draft a spec from a command's --help output
+    args:
+      name: commands
+      description: Commands to generate specs for
+      isVariadic: true
+    options:
+      - name: --depth
+        description: How many levels of subcommands to read (default 2)
+        args:
+          name: levels
+          suggestions: ["0", "1", "2", "3"]
+      - name: --out
+        description: Output folder (default is ~/.config/zest/specs)
+        args:
+          name: folder
+          template: folders
+      - name: --force
+        description: Overwrite existing files
+
+  - name: theme
+    description: List themes, or import VS Code themes
+    requiresSubcommand: true
+    subcommands:
+      - name: list
+        description: List the themes zest can use
+        options:
+          - name: --from
+            description: Theme folder to read instead of the usual ones
+            isRepeatable: true
+            args:
+              name: folder
+              template: folders
+      - name: import
+        description: Convert VS Code color themes into zest themes
+        args:
+          name: paths
+          description: Theme .json files or extension folders
+          isVariadic: true
+          generators:
+            template: filepaths
+            filter:
+              extensions: [json]
+        options:
+          - name: --name
+            description: Name for the theme (only with a single .json file)
+            args:
+              name: name
+          - name: --out
+            description: Output folder (default is ~/.config/zest/themes)
+            args:
+              name: folder
+              template: folders
+          - name: --source
+            description: Where the themes come from, saved in each file
+            args:
+              name: source
+          - name: --suffix
+            description: Text added to each theme's name
+            args:
+              name: suffix
+      - name: editor
+        description: Show the theme VS Code or Cursor is using, as zest sees it
+        args:
+          name: editor
+          isOptional: true
+          suggestions:
+            - name: vscode
+              description: Visual Studio Code (default)
+            - name: cursor
+              description: Cursor
+        options:
+          - name: --light
+            description: Assume macOS is in Light mode
+
+  - name: init
+    description: Print the zsh integration script
+    args:
+      name: shell
+      suggestions:
+        - name: zsh
+          description: The only supported shell
+
+  - name: serve
+    description: Run the completion server without the popup and print what it would show
+    options:
+      - name: --socket
+        description: Socket path
+        args:
+          name: path
+          template: filepaths
+      - name: --specs
+        description: Extra spec folder, searched first
+        isRepeatable: true
+        args:
+          name: folder
+          template: folders
+
+  - name: build-specs
+    description: Compile YAML specs to JSON for the app bundle
+    priority: 40
+    options:
+      - name: --from
+        description: Folder with YAML specs
+        isRequired: true
+        args:
+          name: folder
+          template: folders
+      - name: --to
+        description: Output folder
+        isRequired: true
+        args:
+          name: folder
+          template: folders
+
+  - name: help
+    description: Show help for a subcommand
+    priority: 40
+    args:
+      name: subcommand
+      isOptional: true
+      suggestions: [doctor, complete, validate, gen, theme, init, serve, build-specs]
