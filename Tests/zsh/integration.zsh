@@ -43,6 +43,17 @@ check() {
   fi
 }
 
+# Verify multiline command encoding.
+if HOME="${socket:h}" \
+   ZEST_SOCKET="${socket:h}/wire-unused" \
+   zsh -f -i -c 'source "$1/Tests/zsh/wire-encoding.zsh" "$1"' \
+   zest-wire "$root"; then
+  print "ok   multiline wire encoding"
+else
+  print "FAIL multiline wire encoding"
+  (( failures++ ))
+fi
+
 # Keys are separated by |.
 check "tab inserts subcommand" "g|i|t| |c|h|e|c|"$'\t' "git checkout "
 check "arrow down then tab" "g|i|t| |c|h|e|c|"$'\e[B'"|"$'\t' "git cherry-pick "

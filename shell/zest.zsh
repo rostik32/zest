@@ -72,7 +72,8 @@ _zest_write() {
 # Sets REPLY to the session, folder, cursor and command line (no subshell: this
 # runs on every key press).
 _zest_line() {
-  REPLY="$ZEST_SESSION"$'\x1f'"$PWD"$'\x1f'"$CURSOR"$'\x1f'"${BUFFER//$'\n'/$'\x1e'}"
+  local newline=$'\n' separator=$'\x1e'
+  REPLY="$ZEST_SESSION"$'\x1f'"$PWD"$'\x1f'"$CURSOR"$'\x1f'"${BUFFER//$newline/$separator}"
 }
 
 # Asks the app what a key should do. Prints "pass", "ok" or "set".
@@ -143,7 +144,8 @@ _zest_finish() {
 }
 
 _zest_preexec() {
-  [[ -n "$_zest_fd" ]] && _zest_write "exec"$'\x1f'"$ZEST_SESSION"$'\x1f'"${1//$'\n'/$'\x1e'}"
+  local newline=$'\n' separator=$'\x1e'
+  [[ -n "$_zest_fd" ]] && _zest_write "exec"$'\x1f'"$ZEST_SESSION"$'\x1f'"${1//$newline/$separator}"
 }
 
 # --- Ghost text: the rest of the last matching command, shown in grey ---------------
