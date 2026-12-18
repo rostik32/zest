@@ -16,7 +16,7 @@ struct Collector {
         kind: CompletionKind, names: [String], display: String?, insert: String?,
         description: String?, icon: String?, priority: Double?, hidden: Bool?, deprecated: Bool?,
         token: Token, appendSpace: Bool, usageKey: String, filter: FilterStrategy?,
-        settings: EngineSettings, escape: Bool = false, bonus: Double = 0
+        settings: EngineSettings, escape: Bool = false, bonus: Double = 0, literalInsertion: Bool = false
     ) {
         let query = token.value
         let fuzzy = filter == .prefix ? false : settings.fuzzy
@@ -28,14 +28,16 @@ struct Collector {
         if deprecated == true { score -= 5 }
         // Aliases match too, but the popup shows and inserts the main name.
         let shown = display ?? primary
-        items.append(Completion(
+        var item = Completion(
             kind: kind, name: shown,
             insertText: Self.clean(insert ?? (escape ? primary.shellEscaped(inQuote: token.openQuote) : primary)),
             description: description, icon: icon,
             matchedIndices: display == nil && name == primary ? match.indices : [],
             score: score, appendSpace: appendSpace,
             replaceStart: token.start, replaceEnd: token.end,
-            deprecated: deprecated == true, usageKey: usageKey + "|" + primary))
+            deprecated: deprecated == true, usageKey: usageKey + "|" + primary)
+        item.literalInsertion = literalInsertion
+        items.append(item)
     }
 
     mutating func addOption(

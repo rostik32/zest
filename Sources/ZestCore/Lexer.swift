@@ -12,6 +12,8 @@ public struct Token: Equatable, Sendable {
     public var kind: Kind
     /// The quote that is still open at the end of the word, if any.
     public var openQuote: Character?
+    /// Raw scalar range of the last balanced quote pair, including both delimiters.
+    var lastQuotedRange: Range<Int>?
 
     public init(value: String, start: Int, end: Int, kind: Kind = .word, openQuote: Character? = nil) {
         self.value = value
@@ -90,10 +92,13 @@ public enum Lexer {
             let start = i
             var value = String.UnicodeScalarView()
             var quote: Unicode.Scalar? = nil
+            var quoteStart = start
+            var lastQuotedRange: Range<Int>?
             while i < n {
                 let ch = scalars[i]
                 if let q = quote {
                     if ch == q {
+                        lastQuotedRange = quoteStart..<(i + 1)
                         quote = nil
                         i += 1
                     } else if q == "\"", ch == "\\", i + 1 < n, "\"\\$`".unicodeScalars.contains(scalars[i + 1]) {
@@ -108,6 +113,7 @@ public enum Lexer {
                 if isSpace(ch) || isOperatorChar(ch) { break }
                 if ch == "$", i + 1 < n, scalars[i + 1] == "(" { break }
                 if ch == "'" || ch == "\"" {
+                    quoteStart = i
                     quote = ch
                     i += 1
                 } else if ch == "\\" {
@@ -130,9 +136,10 @@ public enum Lexer {
                 i = j
                 continue
             }
-            tokens.append(Token(
-                value: String(value), start: start, end: i, kind: .word,
-                openQuote: quote.map { Character($0) }))
+            var word = Token(value: String(value), start: start, end: i, kind: .word,
+                             openQuote: quote.map { Character($0) })
+            word.lastQuotedRange = lastQuotedRange
+            tokens.append(word)
         }
         return tokens
     }

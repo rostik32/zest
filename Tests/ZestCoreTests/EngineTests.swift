@@ -128,6 +128,44 @@ import Testing
         #expect(applied.cursor == 15)
     }
 
+    @Test func directoryCompletionQuoteBoundaries() throws {
+        for (input, prefix, suffix) in [
+            ("git -C 'Desk'", "git -C 'Desktop/", "'"),
+            ("git -C \"Desk", "git -C \"Desktop/", ""),
+            ("git -C 'Desk", "git -C 'Desktop/", ""),
+            ("cd '/work/Desk'", "cd '/work/Desktop/", "'"),
+        ] {
+            let tail = " && pwd"
+            let buffer = input + tail
+            let cursor = input.unicodeScalars.count
+            let request = CompletionRequest(buffer: buffer, cursor: cursor, cwd: "/work")
+            let item = try #require(engine.complete(request).items.first)
+            let applied = Engine.apply(item, buffer: buffer, cursor: cursor)
+            #expect(applied.buffer == prefix + suffix + tail)
+            #expect(applied.cursor == prefix.unicodeScalars.count)
+        }
+    }
+
+    @Test func directoryCompletionEscapesInsideClosingQuote() throws {
+        let fs = FakeFileSystem(tree: ["/My Files": [FileEntry(name: "App $Data", isDirectory: true)]])
+        let engine = Engine(store: SpecStore(directories: [Fixtures.specs]), fileSystem: fs)
+        let input = "cd \"/My Files/App\""
+        let item = try #require(engine.first(input))
+        let applied = Engine.apply(item, buffer: input, cursor: input.count)
+        #expect(applied.buffer == "cd \"/My Files/App \\$Data/\"")
+        #expect(applied.cursor == applied.buffer.count - 1)
+    }
+
+    @Test func directoryCompletionKeepsLiteralCursorMarker() throws {
+        let fs = FakeFileSystem(tree: ["/": [FileEntry(name: "App{cursor}Data", isDirectory: true)]])
+        let engine = Engine(store: SpecStore(directories: [Fixtures.specs]), fileSystem: fs)
+        let input = "cd '/App'"
+        let item = try #require(engine.first(input))
+        let applied = Engine.apply(item, buffer: input, cursor: input.count)
+        #expect(applied.buffer == "cd '/App{cursor}Data/'")
+        #expect(applied.cursor == applied.buffer.count - 1)
+    }
+
     @Test func fileNamesAreEscaped() throws {
         let buffer = "cat ./My"
         let item = try #require(engine.first(buffer))

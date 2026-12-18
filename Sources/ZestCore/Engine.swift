@@ -29,6 +29,8 @@ public struct Completion: Sendable, Equatable {
     public var name: String
     /// The text that replaces `replaceStart..<replaceEnd`.
     public var insertText: String
+    /// Filesystem names can contain a literal {cursor} sequence.
+    var literalInsertion = false
     public var description: String?
     /// The icon from the spec, if any (a Fig icon URL, an emoji or an icon name).
     public var icon: String?
@@ -140,7 +142,7 @@ public final class Engine: @unchecked Sendable {
         let end = max(start, min(item.replaceEnd, scalars.count))
         var text = item.insertText
         var cursorInText: Int?
-        if let range = text.range(of: "{cursor}") {
+        if !item.literalInsertion, let range = text.range(of: "{cursor}") {
             cursorInText = text[..<range.lowerBound].unicodeScalars.count
             text.removeSubrange(range)
         }
@@ -655,7 +657,16 @@ public final class Engine: @unchecked Sendable {
         var baseToken = token
         baseToken.value = base
         // The folder part stays as typed; only the name after the last `/` is replaced.
-        baseToken.start = fileNameStart(token, buffer: request.buffer)
+        let scalars = Array(request.buffer.unicodeScalars)
+        baseToken.start = fileNameStart(token, scalars: scalars)
+        // Keep the closing delimiter after the cursor for continued directory traversal.
+        var folderToken = baseToken
+        if let range = token.lastQuotedRange, range.upperBound == token.end,
+           range.lowerBound <= baseToken.start, token.end == request.cursor {
+            folderToken.start = max(baseToken.start, range.lowerBound + 1)
+            folderToken.end -= 1
+            folderToken.openQuote = Character(scalars[range.lowerBound])
+        }
         let listing = fileItems(token: token, foldersOnly: foldersOnly, cwd: request.cwd)
         let showHidden = base.hasPrefix(".")
         let sorted = listing.entries.sorted {
@@ -664,21 +675,21 @@ public final class Engine: @unchecked Sendable {
         }
         for entry in sorted {
             if entry.name.hasPrefix(".") && !showHidden { continue }
+            let replacement = entry.isDirectory ? folderToken : baseToken
             let display = entry.name + (entry.isDirectory ? "/" : "")
             if let include, !include(display) { continue }
             c.add(
                 kind: entry.isDirectory ? .folder : .file, names: [display], display: nil,
-                insert: entry.name.shellEscaped(inQuote: token.openQuote) + (entry.isDirectory ? "/" : ""),
-                description: nil, icon: nil, priority: nil, hidden: nil, deprecated: nil, token: baseToken,
+                insert: entry.name.shellEscaped(inQuote: replacement.openQuote) + (entry.isDirectory ? "/" : ""),
+                description: nil, icon: nil, priority: nil, hidden: nil, deprecated: nil, token: replacement,
                 appendSpace: !entry.isDirectory, usageKey: "",
-                filter: showHidden ? .prefix : nil, settings: settings)
+                filter: showHidden ? .prefix : nil, settings: settings, literalInsertion: true)
         }
     }
 
     /// Where the file name starts in the raw buffer: after the last `/` or an open quote.
     /// The raw text may contain quotes and backslashes, so the token value can't be used.
-    private func fileNameStart(_ token: Token, buffer: String) -> Int {
-        let scalars = Array(buffer.unicodeScalars)
+    private func fileNameStart(_ token: Token, scalars: [Unicode.Scalar]) -> Int {
         let end = min(token.end, scalars.count)
         guard token.start < end else { return token.start }
         var start = token.start

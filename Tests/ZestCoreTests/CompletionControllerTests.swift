@@ -28,6 +28,29 @@ import Testing
         #expect(press(.tab, "") == .pass)
     }
 
+    @Test(arguments: ["'", "\"", ""])
+    func directoryCompletionOnEnter(quote: String) {
+        let fs = FakeFileSystem(tree: [
+            "/": [FileEntry(name: "Applications", isDirectory: true)],
+            "/Applications": [FileEntry(name: "Utilities", isDirectory: true)],
+        ])
+        let engine = Engine(store: SpecStore(directories: [Fixtures.specs]), fileSystem: fs)
+        let controller = CompletionController(engine: engine)
+        let input = line("cd \(quote)/Applications\(quote)")
+        controller.handle(.line(input))
+        let reply = controller.handle(.key(sequence: "1", key: .enter, input))
+        let prefix = "cd \(quote)/Applications/"
+        let cursor = prefix.unicodeScalars.count
+        #expect(reply == .set(cursor: cursor, buffer: prefix + quote))
+
+        // The cursor stays inside the quotes so a second completion can descend.
+        let next = line(prefix + quote, cursor: cursor)
+        controller.handle(.line(next))
+        #expect(controller.current.selectedItem?.name == "Utilities/")
+        #expect(controller.handle(.key(sequence: "2", key: .tab, next)) ==
+            .set(cursor: cursor + 10, buffer: prefix + "Utilities/" + quote))
+    }
+
     @Test func tabInsertsSelection() {
         type("git ch")
         #expect(press(.tab, "git ch") == .set(cursor: 13, buffer: "git checkout "))
