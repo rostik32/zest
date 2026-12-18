@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.12 — 2026-12-18
+
+- Completing a folder inside quotes keeps the closing quote. `cd "/Applications"` becomes
+  `cd "/Applications/"` with the cursor before the quote, so you can go on to a subfolder.
+  Folders with `{cursor}` in their name are inserted as they are. Thanks to @michael-j-morgan! (#28)
+- Completing a file inside quotes closes the quote. `cat "./READ"` becomes `cat "./README.md"`
+  with the cursor after it; before, the closing quote was lost.
+- `zest gen` can read the help of openssl, git and brew. It now understands commands listed in
+  columns, grouped under plain sentences or shown as examples, and finds more of pip's commands.
+  Thanks to @fatalwithin for the report! (#27)
+- `zest gen` says why it skipped a command. The command was not found, its `--help` printed
+  nothing, or there were no commands or options in it.
+
 ## 0.1.11 — 2026-12-13
 
 - Suggestions for Grok Build and Kiro CLI. Grok Build (`grok`) is the CLI Cursor's agent became
