@@ -16,7 +16,8 @@ struct Collector {
         kind: CompletionKind, names: [String], display: String?, insert: String?,
         description: String?, icon: String?, priority: Double?, hidden: Bool?, deprecated: Bool?,
         token: Token, appendSpace: Bool, usageKey: String, filter: FilterStrategy?,
-        settings: EngineSettings, escape: Bool = false, bonus: Double = 0, literalInsertion: Bool = false
+        settings: EngineSettings, escape: Bool = false, bonus: Double = 0, literalInsertion: Bool = false,
+        closingQuote: Character? = nil
     ) {
         let query = token.value
         let fuzzy = filter == .prefix ? false : settings.fuzzy
@@ -37,6 +38,7 @@ struct Collector {
             replaceStart: token.start, replaceEnd: token.end,
             deprecated: deprecated == true, usageKey: usageKey + "|" + primary)
         item.literalInsertion = literalInsertion
+        item.closingQuote = closingQuote
         items.append(item)
     }
 

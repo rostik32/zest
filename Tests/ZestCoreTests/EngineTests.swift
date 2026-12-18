@@ -166,6 +166,30 @@ import Testing
         #expect(applied.cursor == applied.buffer.count - 1)
     }
 
+    @Test func fileCompletionClosesQuotes() throws {
+        for (input, tail, expected) in [
+            ("cat \"./note\"", "", "cat \"./notes.md\" "),
+            ("cat './note'", "", "cat './notes.md' "),
+            ("cat < \"note\"", "", "cat < \"notes.md\" "),
+            ("cat \"./My\"", "", "cat \"./My Doc.txt\" "),
+            ("cat \"./note\"", " && pwd", "cat \"./notes.md\" "),
+            // The quote is still open.
+            ("cat \"./note", "", "cat \"./notes.md\" "),
+            ("cat './My", " && pwd", "cat './My Doc.txt' "),
+            // The cursor is inside the quotes, e.g. after a folder was completed.
+            ("cat \"Desktop/", "\"", "cat \"Desktop/todo.txt\" "),
+            ("cat 'Desktop/to", "' && pwd", "cat 'Desktop/todo.txt' "),
+        ] {
+            let buffer = input + tail
+            let cursor = input.unicodeScalars.count
+            let request = CompletionRequest(buffer: buffer, cursor: cursor, cwd: "/work")
+            let item = try #require(engine.complete(request).items.first { $0.kind == .file })
+            let applied = Engine.apply(item, buffer: buffer, cursor: cursor)
+            #expect(applied.buffer == expected + (tail.hasSuffix("pwd") ? "&& pwd" : ""))
+            #expect(applied.cursor == expected.unicodeScalars.count)
+        }
+    }
+
     @Test func fileNamesAreEscaped() throws {
         let buffer = "cat ./My"
         let item = try #require(engine.first(buffer))

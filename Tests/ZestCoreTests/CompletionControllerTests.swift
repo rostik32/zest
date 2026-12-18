@@ -51,6 +51,15 @@ import Testing
             .set(cursor: cursor + 10, buffer: prefix + "Utilities/" + quote))
     }
 
+    @Test func enterRunsAFullyTypedQuotedFile() {
+        // Nothing is left to add, so Enter runs the command as it does without quotes.
+        for text in ["cat < notes.md", "cat < \"notes.md\"", "cat < 'notes.md'"] {
+            type(text)
+            #expect(controller.current.items.first?.name == "notes.md")
+            #expect(press(.enter, text) == .pass)
+        }
+    }
+
     @Test func tabInsertsSelection() {
         type("git ch")
         #expect(press(.tab, "git ch") == .set(cursor: 13, buffer: "git checkout "))

@@ -31,6 +31,9 @@ public struct Completion: Sendable, Equatable {
     public var insertText: String
     /// Filesystem names can contain a literal {cursor} sequence.
     var literalInsertion = false
+    /// The quote that ends a quoted file name. It goes after `insertText`, which stays
+    /// comparable with what was typed.
+    var closingQuote: Character?
     public var description: String?
     /// The icon from the spec, if any (a Fig icon URL, an emoji or an icon name).
     public var icon: String?
@@ -146,6 +149,7 @@ public final class Engine: @unchecked Sendable {
             cursorInText = text[..<range.lowerBound].unicodeScalars.count
             text.removeSubrange(range)
         }
+        if let quote = item.closingQuote { text.append(quote) }
         let rest = scalars[end...]
         let nextIsSpace = rest.first == " "
         if item.appendSpace && !nextIsSpace && cursorInText == nil { text += " " }
@@ -667,6 +671,18 @@ public final class Engine: @unchecked Sendable {
             folderToken.end -= 1
             folderToken.openQuote = Character(scalars[range.lowerBound])
         }
+        // A file name ends the word: its quote is closed and the cursor goes after it.
+        var fileToken = folderToken
+        fileToken.end = token.end
+        var closingQuote = folderToken.openQuote
+        if let quote = token.openQuote {
+            let rest = scalars[min(token.end, scalars.count)...].map { Character($0) }
+            if rest.first == quote {
+                fileToken.end += 1
+            } else if rest.contains(quote) {
+                closingQuote = nil  // The cursor is in the middle of the quoted text.
+            }
+        }
         let listing = fileItems(token: token, foldersOnly: foldersOnly, cwd: request.cwd)
         let showHidden = base.hasPrefix(".")
         let sorted = listing.entries.sorted {
@@ -675,7 +691,7 @@ public final class Engine: @unchecked Sendable {
         }
         for entry in sorted {
             if entry.name.hasPrefix(".") && !showHidden { continue }
-            let replacement = entry.isDirectory ? folderToken : baseToken
+            let replacement = entry.isDirectory ? folderToken : fileToken
             let display = entry.name + (entry.isDirectory ? "/" : "")
             if let include, !include(display) { continue }
             c.add(
@@ -683,7 +699,8 @@ public final class Engine: @unchecked Sendable {
                 insert: entry.name.shellEscaped(inQuote: replacement.openQuote) + (entry.isDirectory ? "/" : ""),
                 description: nil, icon: nil, priority: nil, hidden: nil, deprecated: nil, token: replacement,
                 appendSpace: !entry.isDirectory, usageKey: "",
-                filter: showHidden ? .prefix : nil, settings: settings, literalInsertion: true)
+                filter: showHidden ? .prefix : nil, settings: settings, literalInsertion: true,
+                closingQuote: entry.isDirectory ? nil : closingQuote)
         }
     }
 
