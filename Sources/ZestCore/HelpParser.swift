@@ -3,7 +3,7 @@ import Foundation
 /// Builds a spec draft from a command's `--help` output. Used by `zest gen`.
 ///
 /// Help output has no standard format, so this is a best effort: it recognises the
-/// common layouts (GNU, cobra, clap, yargs, click) and produces a starting point you
+/// common layouts (GNU, cobra, clap, yargs, click, git, openssl) and produces a starting point you
 /// then edit by hand.
 public enum HelpParser {
     /// Subcommands that are listed but never run with `--help`, in case a CLI ignores
@@ -32,6 +32,16 @@ public enum HelpParser {
             spec.args = OneOrMany(Arg(name: "args", isOptional: true, isVariadic: true, template: OneOrMany(.filepaths)))
         }
         return spec
+    }
+
+    /// Why `zest gen` could not draft a spec, from the result of running `command --help`.
+    public static func failure(command: String, help: ShellResult) -> String {
+        // /usr/bin/env exits with 127 when there is no such command.
+        if help.status == 127 { return "\(command): command not found, skipped" }
+        if (help.stdout + help.stderr).allSatisfy(\.isWhitespace) {
+            return "\(command): `\(command) --help` printed nothing, skipped"
+        }
+        return "\(command): found no commands or options in the output of `\(command) --help`, skipped"
     }
 
     private static func build(_ argv: [String], depth: Int, run: ([String]) -> String) -> Result {
@@ -77,6 +87,12 @@ public enum HelpParser {
         var entryIndent: Int?
         var last: Entry?
         var lastIndent = 0
+        // Under a heading that does not say "commands" (git), entries need a description.
+        var needsDescription = false
+        var inGrid = false
+        // `brew search TEXT` under "Example usage:", used when nothing else is found.
+        var examples: [Entry] = []
+        var inExamples = false
 
         for rawLine in text.replacingOccurrences(of: "\t", with: "    ").components(separatedBy: .newlines) {
             let line = stripANSI(rawLine)
@@ -89,9 +105,22 @@ public enum HelpParser {
                 let isCommands = stripped.range(of: "command", options: .caseInsensitive) != nil
                     && stripped.range(of: "topic", options: .caseInsensitive) == nil
                 mode = isCommands ? .commands : .options
+                inExamples = true
+                needsDescription = false
+                inGrid = false
                 entryIndent = nil
                 last = nil
                 continue
+            }
+            // openssl lists its commands in columns, without indentation or descriptions.
+            if mode == .commands, let names = gridNames(stripped, isContinuation: inGrid) {
+                inGrid = true
+                last = nil
+                commands += names.map { Entry(names: [$0], args: [], description: nil, isOption: false) }
+                continue
+            }
+            if inExamples, indent > 0, let name = exampleCommand(stripped, programWords: programWords) {
+                examples.append(Entry(names: [name], args: [], description: nil, isOption: false))
             }
             let parts = splitColumns(stripped)
             let head = parts.head
@@ -113,9 +142,19 @@ public enum HelpParser {
             }
             last = nil
             guard mode == .commands, indent > 0 else {
-                if indent == 0 { mode = nil }
+                if indent == 0 {
+                    // git groups its commands under plain sentences: "work on the current change".
+                    if mode == .commands, stripped.first?.isLowercase == true, desc.isEmpty {
+                        needsDescription = true
+                        entryIndent = nil
+                    } else {
+                        mode = nil
+                    }
+                    inExamples = false
+                }
                 continue
             }
+            if needsDescription, desc.isEmpty { continue }
             if entryIndent == nil { entryIndent = indent }
 
             // npm lists its commands as a paragraph: "access, adduser, audit, bugs, …".
@@ -147,6 +186,11 @@ public enum HelpParser {
             lastIndent = indent
         }
 
+        // One example says little (`cp source target`); several different ones list commands.
+        if options.isEmpty, commands.isEmpty, Set(examples.map(\.names)).count > 1 { commands = examples }
+        var seen = Set<[String]>()
+        commands = commands.filter { seen.insert($0.names).inserted }
+
         return Result(
             options: options.map {
                 var o = Option(name: Names($0.names), description: $0.description)
@@ -163,12 +207,39 @@ public enum HelpParser {
     private static func isHeader(_ s: String, indent: Int) -> Bool {
         if indent > 4 || s.contains("  ") || s.hasPrefix("-") { return false }
         let words = s.split(separator: " ")
-        if s.hasSuffix(":") { return words.count <= 5 }
+        if s.hasSuffix(":") {
+            // "These are common Git commands used in various situations:"
+            return words.count <= 5 || (indent == 0 && words.count <= 10 && words.contains("commands"))
+        }
+        // "Message Digest commands (see the `dgst' command for more details)" (openssl)
+        if indent == 0 {
+            let title = s.prefix(while: { $0 != "(" }).split(separator: " ")
+            if title.count <= 4, title.first?.first?.isUppercase == true, title.last == "commands" { return true }
+        }
         // "Available Commands", "Subcommands" without a colon (cobra, VS Code).
         if words.count <= 3, words.allSatisfy({ $0.first?.isUppercase == true }), s.last?.isLetter == true {
             return true
         }
         return s == s.uppercased() && s.contains(where: \.isLetter) && words.count <= 4
+    }
+
+    /// The names in a line like "asn1parse   ca   ciphers". The first line of a grid needs
+    /// three of them, so that it is not mistaken for a command with a description.
+    private static func gridNames(_ s: String, isContinuation: Bool) -> [String]? {
+        let columns = s.replacingOccurrences(of: #"\s{2,}"#, with: "\t", options: .regularExpression).split(separator: "\t").map(String.init)
+        guard columns.count >= (isContinuation ? 1 : 3),
+              columns.allSatisfy({ $0.range(of: #"^[a-z][a-z0-9._-]*$"#, options: .regularExpression) != nil })
+        else { return nil }
+        return columns
+    }
+
+    /// The command in an example such as `brew install FORMULA`.
+    private static func exampleCommand(_ s: String, programWords: Set<String>) -> String? {
+        let words = s.split(separator: " ").map(String.init)
+        guard words.count > 1, programWords.contains(words[0]),
+              words[1].range(of: #"^[a-z][a-z0-9-]*$"#, options: .regularExpression) != nil
+        else { return nil }
+        return words[1]
     }
 
     private static func splitColumns(_ s: String) -> (head: String, description: String) {

@@ -179,12 +179,14 @@ struct Gen: ParsableCommand {
                 print("\(target.path) exists; use --force to overwrite")
                 continue
             }
+            var help: ShellResult?  // The output of `command --help` itself.
             let spec = HelpParser.generate(command: command, depth: depth) { argv in
                 let result = shell.run(.argv(argv), cwd: NSHomeDirectory(), timeout: 15)
+                if help == nil { help = result }
                 return result.stdout.isEmpty ? result.stderr : result.stdout
             }
             guard let spec else {
-                print("\(command): could not read its --help output, skipped")
+                print(HelpParser.failure(command: command, help: help ?? ShellResult(stdout: "")))
                 continue
             }
             let yaml = try SpecStore.encodeYAML(spec)
