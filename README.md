@@ -113,7 +113,7 @@ Type a command. The popup appears while you type and disappears when there is no
 | --- | --- |
 | <kbd>Tab</kbd> | Insert the selected suggestion |
 | <kbd>↑</kbd> <kbd>↓</kbd> | Choose a suggestion |
-| <kbd>Enter</kbd> | Insert while you are typing a word; after a space it runs the command. You can change this in Settings. |
+| <kbd>Enter</kbd> | Insert while you are typing a word; after a space or a folder's `/` it runs the command. You can change this in Settings. |
 | <kbd>Esc</kbd> | Close the popup for this line |
 | <kbd>→</kbd> | Accept the grey ghost text from your history |
 | Mouse | Scroll the list; click a suggestion to insert it |

@@ -131,6 +131,31 @@ import Testing
         #expect(press(.enter, "git ") == .pass)
     }
 
+    @Test(arguments: ["cd Desktop/", "cd \"Desktop/\"", "cd 'Desktop/'"])
+    func enterAfterAFolderRunsTheCommand(text: String) {
+        let fs = FakeFileSystem(tree: [
+            "/work": [FileEntry(name: "Desktop", isDirectory: true)],
+            "/work/Desktop": [FileEntry(name: "data", isDirectory: true), FileEntry(name: "other", isDirectory: true)],
+        ])
+        let controller = CompletionController(engine: Engine(store: SpecStore(directories: [Fixtures.specs]), fileSystem: fs))
+        // Inside quotes the cursor is before the closing one, where completing a folder leaves it.
+        let quoted = text.hasSuffix("/") ? 0 : 1
+        let input = line(text, cursor: text.unicodeScalars.count - quoted)
+        controller.handle(.line(input))
+        #expect(controller.current.selectedItem?.name == "data/")
+        #expect(controller.handle(.key(sequence: "1", key: .enter, input)) == .pass)
+
+        // A folder picked with the arrows is still inserted.
+        controller.handle(.line(line("")))
+        controller.handle(.line(input))
+        #expect(controller.handle(.key(sequence: "2", key: .down, input)) == .consumed)
+        guard case .set(_, let buffer) = controller.handle(.key(sequence: "3", key: .enter, input)) else {
+            Issue.record("Enter did not insert the picked folder")
+            return
+        }
+        #expect(buffer.contains("Desktop/other/"))
+    }
+
     @Test func enterWhileTypingInserts() {
         type("git chec")
         #expect(press(.enter, "git chec") == .set(cursor: 13, buffer: "git checkout "))

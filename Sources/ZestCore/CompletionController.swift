@@ -6,7 +6,7 @@ import Foundation
 public final class CompletionController: @unchecked Sendable {
     public enum EnterBehavior: String, Sendable, CaseIterable {
         /// Enter inserts the selection only after you moved it with ↑/↓ or while you type
-        /// a word; after a space it runs the command.
+        /// a word; after a space or a folder's `/` it runs the command.
         case smart
         /// Enter always inserts the selection while the popup is open.
         case insert
@@ -232,9 +232,10 @@ public final class CompletionController: @unchecked Sendable {
             case .insert:
                 return acceptSelected(line)
             case .smart:
-                // After a space nothing is being typed: Enter runs the command,
-                // unless you picked something with the arrows.
-                if navigated || !result.query.isEmpty {
+                // After a space or a folder's `/` nothing is being typed: Enter runs the
+                // command, unless you picked something with the arrows.
+                let typing = !result.query.isEmpty && !result.query.hasSuffix("/")
+                if navigated || typing {
                     if state.selectedItem?.insertText == result.query && !navigated {
                         publish(visible: false)
                         return .pass
