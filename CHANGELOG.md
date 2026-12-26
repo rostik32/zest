@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Commands that are not installed are no longer suggested. You see the ones your shell can run,
+  including functions, aliases and builtins, and your own specs always show. To see every
+  command zest knows, turn off **Hide commands that are not installed** in Settings. Thanks to
+  @ptran32 for the idea! (#32)
+- Programs in folders only your shell knows, such as those added by nvm, pnpm or a virtual
+  environment, are suggested too. Newly installed ones appear right away.
+
 ## 0.1.13 — 2026-12-26
 
 - ↑ and ↓ go through your history without the popup getting in the way. A line from the history

@@ -43,6 +43,7 @@ public final class CompletionController: @unchecked Sendable {
         var app = ""
         var pid: Int32 = 0
         var aliases: [String: String] = [:]
+        var commands: ShellCommands?
         var historyFile: String?
         var start: ShellProtocol.GridPosition?
     }
@@ -74,7 +75,12 @@ public final class CompletionController: @unchecked Sendable {
     /// Handles a message. Returns the reply for `.key` messages.
     @discardableResult
     public func handle(_ message: ShellProtocol.Message) -> ShellProtocol.Reply? {
-        queue.sync { process(message) }
+        if case .hello = message {
+            // Reads the history file; the shell must not wait for it. Later messages do.
+            queue.async { _ = self.process(message) }
+            return nil
+        }
+        return queue.sync { process(message) }
     }
 
     /// Hides the popup until the command line changes, like Esc; e.g. when the
@@ -119,6 +125,11 @@ public final class CompletionController: @unchecked Sendable {
             return nil
         case .aliases(let session, let aliases):
             sessions[session, default: Session()].aliases = aliases
+            return nil
+        case .commands(let session, let commands):
+            sessions[session, default: Session()].commands = commands
+            // Read the folders on $PATH now, so the first key does not wait for them.
+            DispatchQueue.global(qos: .utility).async { [engine] in engine.readPrograms(commands) }
             return nil
         case .line(let line):
             update(line)
@@ -180,7 +191,7 @@ public final class CompletionController: @unchecked Sendable {
         }
         let request = CompletionRequest(
             buffer: line.buffer, cursor: line.cursor, cwd: line.cwd,
-            aliases: session.aliases, history: history.entries)
+            aliases: session.aliases, history: history.entries, commands: session.commands)
         result = engine.complete(request)
         // Keep the selection only once you moved it; otherwise new results (e.g. from a
         // generator that just finished) start at the top.

@@ -78,6 +78,16 @@ check "enter runs a line from the history" "$up|$up|"$'\r' "" "$past"
 check "editing a line from the history opens the popup" "$up|$up|e|c|"$'\t' "git checkout " "$past"
 check "the popup opens on the next line" "$up|"$'\r'"|SLEEP|g|i|t| |c|h|e|c|"$'\t' "git checkout " "print -s 'true';"
 
+# Commands that are not installed are not suggested. The PATH here has only system folders.
+bin=${socket:h}/bin
+mkdir -p $bin && print '#!/bin/sh' > $bin/kubectl && chmod +x $bin/kubectl
+system="PATH=/usr/bin:/bin:/usr/sbin:/sbin;"
+check "a missing command is not suggested" "k|u|b|e|c|"$'\t' "kubec" "$system"
+check "an installed command is suggested" "k|u|b|e|c|"$'\t' "kubectl " "$system path+=('$bin');"
+check "a function is suggested" "k|u|b|e|c|"$'\t' "kubectl " "$system kubectl() { : };"
+check "a builtin is suggested" "p|u|s|h|"$'\t' "pushd " "$system"
+check "a change of PATH is noticed" "a|d|d| |"$'\r'"|SLEEP|k|u|b|e|c|"$'\t' "kubectl " "$system add() { path+=('$bin') };"
+
 # Terminals like Ghostty and Rex are asked where the cursor is (CSI 6n). Keys typed
 # before the terminal answers must not get lost.
 check_position() {

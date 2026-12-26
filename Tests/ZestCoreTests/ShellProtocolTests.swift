@@ -21,6 +21,12 @@ import Testing
             .aliases(session: "a", ["g": "git", "ll": "ls -l=x"]))
     }
 
+    @Test func parsesCommands() {
+        #expect(ShellProtocol.parse(Substring("commands\(s)a\(s)/usr/bin:/bin\(s)nvm\(s)export\(s)if")) ==
+            .commands(session: "a", ShellCommands(path: "/usr/bin:/bin", names: ["nvm", "export", "if"])))
+        #expect(ShellProtocol.parse(Substring("commands\(s)a")) == nil)
+    }
+
     @Test func rejectsGarbage() {
         #expect(ShellProtocol.parse("") == nil)
         #expect(ShellProtocol.parse("key\(s)1\(s)nope\(s)a\(s)/\(s)0\(s)") == nil)

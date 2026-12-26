@@ -3,7 +3,19 @@ import Foundation
 /// File system access used by the engine. Replaced by a fake in tests.
 public protocol FileSystem: Sendable {
     func list(_ path: String) -> [FileEntry]
+    /// The programs in a folder on `$PATH`.
+    func programs(_ path: String) -> [String]
+    /// When a folder last changed, or nil when unknown.
+    func modified(_ path: String) -> Date?
     var homeDirectory: String { get }
+}
+
+extension FileSystem {
+    public func programs(_ path: String) -> [String] {
+        list(path).filter { !$0.isDirectory && !$0.name.hasPrefix(".") }.map(\.name)
+    }
+
+    public func modified(_ path: String) -> Date? { nil }
 }
 
 public struct FileEntry: Equatable, Sendable {
@@ -36,6 +48,23 @@ public struct LocalFileSystem: FileSystem {
             result.append(FileEntry(name: name, isDirectory: isDir.boolValue))
         }
         return result
+    }
+
+    /// Without the limit: a program left out here would look like it is not installed.
+    public func programs(_ path: String) -> [String] {
+        guard let names = try? FileManager.default.contentsOfDirectory(atPath: path) else { return [] }
+        return names.filter { name in
+            guard !name.hasPrefix(".") else { return false }
+            var info = stat()  // follows symlinks
+            return stat(path + "/" + name, &info) == 0
+                && info.st_mode & S_IFMT == S_IFREG && info.st_mode & 0o111 != 0
+        }
+    }
+
+    public func modified(_ path: String) -> Date? {
+        var info = stat()
+        guard stat(path, &info) == 0 else { return nil }
+        return Date(timeIntervalSince1970: Double(info.st_mtimespec.tv_sec) + Double(info.st_mtimespec.tv_nsec) / 1e9)
     }
 }
 

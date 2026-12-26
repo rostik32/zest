@@ -27,6 +27,8 @@ typeset -g _zest_retry_at=0
 # every key does what it did before, so ↑ and ↓ keep going through the history.
 typeset -g _zest_recalled=""
 typeset -g _zest_histno=""
+# The $PATH the app knows; empty when it has to be told.
+typeset -g _zest_sent_path=""
 typeset -g _zest_ask_position=0
 [[ "$TERM_PROGRAM" == ghostty || "$TERM_PROGRAM" == rex || -n "$ZEST_ASK_POSITION" ]] && _zest_ask_position=1
 typeset -gx ZEST_SESSION="$$-$RANDOM"
@@ -51,7 +53,17 @@ _zest_connect() {
   local name list=()
   for name in ${(k)aliases}; do list+=("$name=${aliases[$name]//$'\n'/ }"); done
   (( ${#list} )) && _zest_write "aliases"$'\x1f'"$ZEST_SESSION"$'\x1f'"${(pj:\x1f:)list}"
+  _zest_send_commands
   return 0
+}
+
+# Tells the app what can run in this shell, so it does not suggest programs that are not
+# installed: $PATH, then functions (without the private _ones), builtins and reserved words.
+_zest_send_commands() {
+  zmodload zsh/parameter 2>/dev/null || return
+  local names=(${(k)functions[(I)[^_]*]} ${(k)builtins} ${(k)reswords})
+  _zest_sent_path=$PATH
+  _zest_write "commands"$'\x1f'"$ZEST_SESSION"$'\x1f'"$PATH"$'\x1f'"${(pj:\x1f:)names}"
 }
 
 _zest_disconnect() {
@@ -157,7 +169,11 @@ _zest_where() {
 }
 
 # The first redraw comes after the first key, which may already be Ctrl-P.
-_zest_start() { _zest_histno=$HISTNO }
+_zest_start() {
+  _zest_histno=$HISTNO
+  # $PATH changes with nvm, direnv or a virtual environment.
+  [[ -n "$_zest_fd" && "$PATH" != "$_zest_sent_path" ]] && _zest_send_commands
+}
 
 _zest_finish() {
   _zest_last=""

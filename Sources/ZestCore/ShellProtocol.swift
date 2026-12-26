@@ -53,6 +53,9 @@ public enum ShellProtocol {
         /// A shell connected. `app` is the terminal's bundle id (or $TERM_PROGRAM).
         case hello(session: String, pid: Int32, app: String, historyFile: String)
         case aliases(session: String, [String: String])
+        /// What can run in the shell: its `$PATH`, functions, builtins and reserved words.
+        /// Sent after `hello` and when `$PATH` changes.
+        case commands(session: String, ShellCommands)
         /// The command line changed.
         case line(Line)
         /// A key was pressed; the shell waits for a `Reply`.
@@ -90,6 +93,8 @@ public enum ShellProtocol {
                 map[String(item[..<eq])] = String(item[item.index(after: eq)...])
             }
             return .aliases(session: f[1], map)
+        case "commands" where f.count >= 3:
+            return .commands(session: f[1], ShellCommands(path: f[2], names: Set(f.dropFirst(3))))
         case "line" where f.count >= 5:
             return lineState(Array(f[1...])).map(Message.line)
         case "key" where f.count >= 7:
