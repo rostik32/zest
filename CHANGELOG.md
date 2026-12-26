@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.14 — 2026-12-26
 
 - Commands that are not installed are no longer suggested. You see the ones your shell can run,
   including functions, aliases and builtins, and your own specs always show. To see every
