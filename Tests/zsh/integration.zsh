@@ -108,7 +108,7 @@ check "ctrl-r keeps its widget by default" "$first_ctrl_r" "mine" "$more HOME='$
 check "ctrl-r keeps its widget after turning it off" "$first_ctrl_r" "mine" "HOME='$on'; $mine"
 more+=" HOME='$on';"
 check "ctrl-r finds a command" "$first_ctrl_r|c|h|e|c|k|"$'\r' "git checkout main" "$more"
-check "ctrl-r searches what is typed" "p|s|$ctrl_r|"$'\r' "docker ps -a" "$more"
+check "ctrl-r searches what is typed" "SLEEP|p|s|$ctrl_r|"$'\r' "docker ps -a" "$more"
 check "ctrl-r twice takes the one before" "$first_ctrl_r|$ctrl_r|"$'\r' "docker ps -a" "$more"
 check "escape leaves what was typed" "$first_ctrl_r|c|h|e|c|k|"$'\e'"|SLEEP|x" "checkx" "$more"
 
