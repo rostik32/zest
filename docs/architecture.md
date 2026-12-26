@@ -59,7 +59,7 @@ One message per line. Fields are separated by `U+001F`; newlines inside the comm
 | zsh | `aliases` | session id, `name=value`… |
 | zsh | `line` | session id, folder, cursor, line |
 | zsh | `key` | sequence number, `tab`/`up`/`down`/`enter`/`escape`, session id, folder, cursor, line |
-| zsh | `end` | session id (the line was run or cancelled) |
+| zsh | `end` | session id (the line was run, cancelled or taken from the history) |
 | zsh | `exec` | session id, command (for history suggestions) |
 | zsh | `pos` | session id, row, column, rows, columns, cursor index at that moment (Ghostty only) |
 | app | `r` | sequence number, `pass` / `ok` / `set`, [cursor, line] — the answer to `key` |

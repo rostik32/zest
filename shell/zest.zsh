@@ -23,6 +23,10 @@ typeset -g _zest_fd=""
 typeset -g _zest_seq=0
 typeset -g _zest_last=""
 typeset -g _zest_retry_at=0
+# The line as it came from the history, until you edit it: the popup stays closed and
+# every key does what it did before, so ↑ and ↓ keep going through the history.
+typeset -g _zest_recalled=""
+typeset -g _zest_histno=""
 typeset -g _zest_ask_position=0
 [[ "$TERM_PROGRAM" == ghostty || "$TERM_PROGRAM" == rex || -n "$ZEST_ASK_POSITION" ]] && _zest_ask_position=1
 typeset -gx ZEST_SESSION="$$-$RANDOM"
@@ -98,12 +102,23 @@ _zest_ask() {
   REPLY=pass
 }
 
+# True while the line is exactly what the history gave.
+_zest_is_recalled() {
+  [[ -n "$_zest_recalled" ]] || return 1
+  [[ "$BUFFER" == "$_zest_recalled" ]] && return 0
+  _zest_recalled=""
+  return 1
+}
+
 # Called before every redraw: tell the app when the line changed.
 _zest_redraw() {
   local now="$CURSOR:$BUFFER"
   [[ "$now" == "$_zest_last" ]] && return
   local before=$_zest_last
   _zest_last=$now
+  # Any widget that moves through the history (↑, Ctrl-P, Ctrl-R, …) changes HISTNO.
+  [[ -n "$_zest_histno" && "$_zest_histno" != "$HISTNO" ]] && _zest_recalled=$BUFFER
+  _zest_histno=$HISTNO
   _zest_ghost
   _zest_connect || return
   # This runs before the screen is redrawn, so the terminal's cursor is still where
@@ -111,6 +126,10 @@ _zest_redraw() {
   if (( _zest_ask_position )) && [[ -n "$BUFFER" ]] &&
      [[ -z "${before#*:}" || "$_zest_where_size" != "$LINES:$COLUMNS" ]]; then
     _zest_where "${${before%%:*}:-0}"
+  fi
+  if _zest_is_recalled; then
+    _zest_write "end"$'\x1f'"$ZEST_SESSION"
+    return
   fi
   _zest_line && _zest_write "line"$'\x1f'"$REPLY"
 }
@@ -137,8 +156,13 @@ _zest_where() {
   fi
 }
 
+# The first redraw comes after the first key, which may already be Ctrl-P.
+_zest_start() { _zest_histno=$HISTNO }
+
 _zest_finish() {
   _zest_last=""
+  _zest_recalled=""
+  _zest_histno=""
   POSTDISPLAY=""
   [[ -n "$_zest_fd" ]] && _zest_write "end"$'\x1f'"$ZEST_SESSION"
 }
@@ -182,7 +206,7 @@ _zest_apply() {
 }
 
 _zest_key() {
-  _zest_ask "$1"
+  if _zest_is_recalled; then REPLY=pass; else _zest_ask "$1"; fi
   case $REPLY in
     set) _zest_apply ;;
     ok) ;;
@@ -190,9 +214,17 @@ _zest_key() {
   esac
 }
 
+# ↑ and ↓ outside the popup. History plugins may replace the line without changing
+# HISTNO, so compare the line itself.
+_zest_arrow() {
+  local before=$BUFFER
+  _zest_key "$1"
+  [[ $REPLY != (set|ok) && "$BUFFER" != "$before" ]] && _zest_recalled=$BUFFER
+}
+
 _zest_tab()    { _zest_key tab }
-_zest_up()     { _zest_key up }
-_zest_down()   { _zest_key down }
+_zest_up()     { _zest_arrow up }
+_zest_down()   { _zest_arrow down }
 _zest_enter()  { _zest_key enter }
 _zest_escape() { _zest_key escape }
 
@@ -240,6 +272,7 @@ zle -N _zest_escape
 zle -N _zest_right
 zle -N _zest_redraw
 zle -N _zest_finish
+zle -N _zest_start
 
 # Raw key sequences, so they match $KEYS in _zest_fallback.
 _zest_bind $'\t' _zest_tab
@@ -257,6 +290,7 @@ fi
 unset _zest_keys_file
 
 add-zle-hook-widget line-pre-redraw _zest_redraw
+add-zle-hook-widget line-init _zest_start
 add-zle-hook-widget line-finish _zest_finish
 autoload -Uz add-zsh-hook
 add-zsh-hook preexec _zest_preexec

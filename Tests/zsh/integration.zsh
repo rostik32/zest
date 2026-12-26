@@ -10,18 +10,21 @@ failures=0
 
 dump=${socket:h}/buffer
 
+# start_shell <environment> <commands to run first>
 start_shell() {
+  # In a file: a long line would wrap in the terminal and split READY.
+  print -r -- "$2" > "${socket:h}/setup.zsh"
   zpty -d z 2>/dev/null
   zpty z "$1 ZEST_SOCKET='$socket' ZEST_GHOST_TEXT=0 HISTFILE=/dev/null PS1='%% ' TERM=xterm zsh -f -i"
   # Ctrl-X Ctrl-D writes the command line to a file, so the test can read it exactly.
-  zpty -w z "source '$root/shell/zest.zsh'; _dump() { print -rn -- \"\$BUFFER\" > '$dump' }; zle -N _dump; bindkey '^X^D' _dump; print READY"
+  zpty -w z "source '${socket:h}/setup.zsh'; source '$root/shell/zest.zsh'; _dump() { print -rn -- \"\$BUFFER\" > '$dump' }; zle -N _dump; bindkey '^X^D' _dump; print READY"
   zpty -r z _ '*READY*READY*'
 }
 
-# check <name> <keys> <expected command line>
+# check <name> <keys> <expected command line> [commands to run first]
 check() {
   local name=$1 keys=$2 expected=$3
-  start_shell
+  start_shell "" "$4"
   : > "$dump"
   # One key at a time, like a person types: zle skips redraws while input is pending.
   local key
@@ -64,6 +67,16 @@ check "enter after a space runs the command" "g|i|t| |s|t|a|t|u|s| |"$'\r' ""
 check "escape closes the popup, so Tab does not insert" "g|i|t| |c|h|e|c|"$'\e'"|SLEEP|"$'\t' "git chec"
 check "folders" "c|d| |S|o|u|r|"$'\t' "cd Sources/"
 check "option" "l|s| |-|-|c|o|l|"$'\t' "ls --color="
+
+# Lines from the history don't open the popup, so the arrows keep going through them.
+up=$'\e[A' down=$'\e[B' ctrl_p=$'\x10'
+past="print -s 'git checkout one'; print -s 'git ch'; print -s 'git st';"
+check "up goes through the history" "$up|$up|$up" "git checkout one" "$past"
+check "down goes back through the history" "$up|$up|$up|$down" "git ch" "$past"
+check "up works after ctrl-p" "$ctrl_p|$up" "git ch" "$past"
+check "enter runs a line from the history" "$up|$up|"$'\r' "" "$past"
+check "editing a line from the history opens the popup" "$up|$up|e|c|"$'\t' "git checkout " "$past"
+check "the popup opens on the next line" "$up|"$'\r'"|SLEEP|g|i|t| |c|h|e|c|"$'\t' "git checkout " "print -s 'true';"
 
 # Terminals like Ghostty and Rex are asked where the cursor is (CSI 6n). Keys typed
 # before the terminal answers must not get lost.
