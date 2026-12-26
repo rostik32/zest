@@ -11,6 +11,11 @@
 - Tab and Shift-Tab can go through the suggestions, and Enter inserts the one you picked. Choose
   this in Settings under **Behavior**; by default Tab still inserts. Thanks to @ptran32 for the
   idea! (#29)
+- Ctrl-R can search your history in the popup. Type to narrow the list; Enter puts the command on
+  the line without running it. It is off by default, so fzf and other tools keep the key: turn it
+  on in Settings and open a new terminal. Thanks to @ptran32 for the idea! (#30)
+- Commands typed with a leading space stay out of zest's history when zsh's `HIST_IGNORE_SPACE`
+  is on.
 
 ## 0.1.13 — 2026-12-26
 

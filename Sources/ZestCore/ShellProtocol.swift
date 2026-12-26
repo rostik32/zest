@@ -48,6 +48,8 @@ public enum ShellProtocol {
     public enum Key: String, Sendable {
         case tab, up, down, enter, escape
         case shiftTab = "shift-tab"
+        /// Ctrl-R: search the history.
+        case search
     }
 
     public enum Message: Equatable, Sendable {
@@ -79,6 +81,9 @@ public enum ShellProtocol {
         case consumed
         /// Replace the command line.
         case set(cursor: Int, buffer: String)
+        /// Replace the command line with one from the history. Like one recalled with ↑,
+        /// it gets no popup until it is edited.
+        case recall(cursor: Int, buffer: String)
     }
 
     public static func parse(_ line: Substring) -> Message? {
@@ -129,6 +134,8 @@ public enum ShellProtocol {
         case .consumed: return "r\(s)\(sequence)\(s)ok\n"
         case .set(let cursor, let buffer):
             return "r\(s)\(sequence)\(s)set\(s)\(cursor)\(s)\(encodeNewlines(buffer))\n"
+        case .recall(let cursor, let buffer):
+            return "r\(s)\(sequence)\(s)recall\(s)\(cursor)\(s)\(encodeNewlines(buffer))\n"
         }
     }
 

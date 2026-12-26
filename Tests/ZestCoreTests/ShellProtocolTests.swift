@@ -56,5 +56,6 @@ import Testing
     @Test func formatsReplies() {
         #expect(ShellProtocol.format(.pass, sequence: "3") == "r\(s)3\(s)pass\n")
         #expect(ShellProtocol.format(.set(cursor: 2, buffer: "a\nb"), sequence: "3") == "r\(s)3\(s)set\(s)2\(s)a\u{1e}b\n")
+        #expect(ShellProtocol.format(.recall(cursor: 1, buffer: "a"), sequence: "3") == "r\(s)3\(s)recall\(s)1\(s)a\n")
     }
 }

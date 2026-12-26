@@ -303,12 +303,16 @@ struct Serve: ParsableCommand {
     @Flag(help: "Tab and Shift-Tab go through the suggestions.")
     var tabCycles = false
 
+    @Flag(help: "Ctrl-R searches the history. The shell also needs ZEST_HISTORY_SEARCH=1.")
+    var historySearch = false
+
     @OptionGroup var specs: SpecOptions
 
     func run() throws {
         let engine = Engine(store: specs.store())
         let controller = CompletionController(engine: engine)
         if tabCycles { controller.settings.tab = .cycle }
+        controller.settings.historySearch = historySearch
         controller.onChange = { state in
             let line = state.line.map { "\($0.buffer)|" } ?? ""
             if state.visible {

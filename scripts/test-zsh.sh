@@ -10,7 +10,7 @@ socket="$dir/s"
 ZEST_RESOURCES="$root" "$bin/zest" serve --socket "$socket" > "$dir/server.log" 2>&1 &
 server=$!
 # A second server with the settings that are off by default.
-ZEST_RESOURCES="$root" "$bin/zest" serve --socket "$dir/s2" --tab-cycles > "$dir/server2.log" 2>&1 &
+ZEST_RESOURCES="$root" "$bin/zest" serve --socket "$dir/s2" --tab-cycles --history-search > "$dir/server2.log" 2>&1 &
 server2=$!
 trap 'kill $server $server2 2>/dev/null; rm -rf "$dir"' EXIT
 for _ in $(seq 50); do [ -S "$socket" ] && [ -S "$dir/s2" ] && break; sleep 0.1; done
