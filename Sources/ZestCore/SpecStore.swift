@@ -10,6 +10,10 @@ public final class SpecStore: @unchecked Sendable {
         public var name: String
         public var description: String?
         public var icon: String?
+        /// From your own spec folder rather than the specs shipped with zest.
+        public var isCustom = false
+
+        private enum CodingKeys: String, CodingKey { case name, description, icon }
 
         public init(name: String, description: String?, icon: String?) {
             self.name = name
@@ -130,10 +134,14 @@ public final class SpecStore: @unchecked Sendable {
         var index: [String: CommandInfo] = [:]
         // Later directories have lower priority, so read them first and overwrite.
         for dir in directories.reversed() {
+            let isCustom = dir != directories.last
             let indexFile = dir.appendingPathComponent("index.json")
             if let data = try? Data(contentsOf: indexFile),
                let entries = try? JSONDecoder().decode([CommandInfo].self, from: data) {
-                for entry in entries { index[entry.name] = entry }
+                for entry in entries {
+                    index[entry.name] = entry
+                    index[entry.name]?.isCustom = isCustom
+                }
                 continue
             }
             let files = ((try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? [])
@@ -146,6 +154,7 @@ public final class SpecStore: @unchecked Sendable {
                 let name = url.deletingPathExtension().lastPathComponent
                 let spec = readDescriptions ? try? Self.load(url: url) : nil
                 index[name] = CommandInfo(name: name, description: spec?.description, icon: spec?.icon)
+                index[name]?.isCustom = isCustom
             }
         }
 

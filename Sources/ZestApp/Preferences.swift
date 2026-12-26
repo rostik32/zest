@@ -9,6 +9,7 @@ enum Pref {
     static let history = "historySuggestions"
     static let ghostText = "ghostText"
     static let pathCommands = "pathCommands"
+    static let hideMissingCommands = "hideMissingCommands"
     static let rows = "visibleRows"
     static let fontSize = "fontSize"
     static let width = "popupWidth"
@@ -31,6 +32,7 @@ enum Pref {
             history: true,
             ghostText: true,
             pathCommands: true,
+            hideMissingCommands: true,
             rows: 8,
             fontSize: 13.0,
             width: 440.0,

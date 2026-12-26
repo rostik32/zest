@@ -123,7 +123,7 @@ bindings and zsh's own completion.
 
 The menu bar icon lets you turn suggestions on and off (<kbd>⌘P</kbd>), open **Settings**, check for
 updates, reload specs or quit. In Settings you can change the Enter key behavior, fuzzy matching,
-history suggestions, the theme, the font, the popup width and the number of visible rows.
+history suggestions, hiding commands that are not installed, the theme, the font, the popup width and the number of visible rows.
 
 <p align="center">
   <img src="docs/images/hero.png" width="720" alt="zest listing git branches for git checkout">

@@ -121,6 +121,7 @@ final class AppModel: ObservableObject {
         engineSettings.fuzzy = d.bool(forKey: Pref.fuzzy)
         engineSettings.historySuggestions = d.bool(forKey: Pref.history)
         engineSettings.pathCommands = d.bool(forKey: Pref.pathCommands)
+        engineSettings.hideMissingCommands = d.bool(forKey: Pref.hideMissingCommands)
         engine.settings = engineSettings
 
         var controllerSettings = CompletionController.Settings()

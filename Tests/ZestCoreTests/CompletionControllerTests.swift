@@ -188,6 +188,19 @@ import Testing
         #expect(!controller.current.visible)
     }
 
+    @Test func hidesMissingCommandsPerSession() {
+        // Until the shell says what it can run, nothing is hidden.
+        type("gi")
+        #expect(controller.current.selectedItem?.name == "git")
+        controller.handle(.commands(session: "s", ShellCommands(path: "/nowhere")))
+        type("g")
+        type("gi")
+        #expect(!controller.current.visible)
+        let other = ShellProtocol.Line(session: "other", cwd: "/work", cursor: 2, buffer: "gi")
+        controller.handle(.line(other))
+        #expect(controller.current.selectedItem?.name == "git")
+    }
+
     @Test func aliasesPerSession() {
         controller.handle(.aliases(session: "s", ["g": "git"]))
         type("g ch")

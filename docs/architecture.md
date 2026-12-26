@@ -57,6 +57,7 @@ One message per line. Fields are separated by `U+001F`; newlines inside the comm
 | --- | --- | --- |
 | zsh | `hello` | session id, shell pid, terminal bundle id (or `$TERM_PROGRAM`), history file |
 | zsh | `aliases` | session id, `name=value`… |
+| zsh | `commands` | session id, `$PATH`, functions, builtins and reserved words…; sent after `hello` and when `$PATH` changes |
 | zsh | `line` | session id, folder, cursor, line |
 | zsh | `key` | sequence number, `tab`/`up`/`down`/`enter`/`escape`, session id, folder, cursor, line |
 | zsh | `end` | session id (the line was run, cancelled or taken from the history) |

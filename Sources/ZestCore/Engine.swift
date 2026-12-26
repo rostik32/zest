@@ -1,5 +1,17 @@
 import Foundation
 
+/// What can run in a shell besides aliases.
+public struct ShellCommands: Sendable, Equatable {
+    public var path: String
+    /// Functions, builtins and reserved words.
+    public var names: Set<String>
+
+    public init(path: String, names: Set<String> = []) {
+        self.path = path
+        self.names = names
+    }
+}
+
 public struct CompletionRequest: Sendable, Equatable {
     public var buffer: String
     /// Cursor position in Unicode scalars, as zsh reports it in `$CURSOR`.
@@ -9,13 +21,19 @@ public struct CompletionRequest: Sendable, Equatable {
     public var aliases: [String: String]
     /// Previous commands, most recent first.
     public var history: [String]
+    /// Nil when the shell has not said, e.g. one opened before zest was updated.
+    public var commands: ShellCommands?
 
-    public init(buffer: String, cursor: Int? = nil, cwd: String, aliases: [String: String] = [:], history: [String] = []) {
+    public init(
+        buffer: String, cursor: Int? = nil, cwd: String, aliases: [String: String] = [:],
+        history: [String] = [], commands: ShellCommands? = nil
+    ) {
         self.buffer = buffer
         self.cursor = cursor ?? buffer.unicodeScalars.count
         self.cwd = cwd
         self.aliases = aliases
         self.history = history
+        self.commands = commands
     }
 }
 
@@ -85,6 +103,8 @@ public struct EngineSettings: Sendable, Equatable {
     public var maxItems = 100
     /// Suggest executables from `$PATH` at the command position.
     public var pathCommands = true
+    /// Leave out commands zest has a spec for but the shell can't run.
+    public var hideMissingCommands = true
 
     public init() {}
 }
@@ -97,7 +117,15 @@ public final class Engine: @unchecked Sendable {
     public var settings: EngineSettings
     public var usage: UsageStore?
 
-    private var pathCache: (date: Date, names: [String])?
+    private struct Programs {
+        var checked: Date
+        var modified: [Date?]
+        var sorted: [String]
+        var names: Set<String>
+    }
+
+    /// The programs on each `$PATH` in use (shells can have different ones).
+    private var programsCache: [[String]: Programs] = [:]
     private let pathLock = NSLock()
 
     public init(
@@ -187,7 +215,7 @@ public final class Engine: @unchecked Sendable {
 
     private func completeCommand(words: [Token], current: Token, request: CompletionRequest, into c: inout Collector) {
         guard var first = words.first else {
-            addCommands(token: current, request: request, into: &c)
+            addCommands(token: current, request: request, installedOnly: true, into: &c)
             return
         }
         var words = words
@@ -405,7 +433,8 @@ public final class Engine: @unchecked Sendable {
             }
             if let arg = currentArg {
                 if arg.isCommand == true || arg.loadSpec != nil {
-                    addCommands(token: token, request: request, into: &c)
+                    let installedOnly = state.path.first.map(Self.localRunners.contains) ?? false
+                    addCommands(token: token, request: request, installedOnly: installedOnly, into: &c)
                 } else {
                     addArg(arg, token: token, state: state, tokens: tokens, request: request, usagePrefix: usagePrefix, into: &c)
                 }
@@ -563,17 +592,23 @@ public final class Engine: @unchecked Sendable {
 
     // MARK: - Commands
 
-    private func addCommands(token: Token, request: CompletionRequest, into c: inout Collector) {
+    /// `installedOnly`: leave out commands the shell can't run, unless the setting is off.
+    private func addCommands(token: Token, request: CompletionRequest, installedOnly: Bool, into c: inout Collector) {
+        var specs = store.commands()
+        if installedOnly, settings.hideMissingCommands, request.commands != nil {
+            let installed = installed(for: request)
+            specs = specs.filter { !installed.isMissing($0.value) }
+        }
         // Typed in the wrong keyboard layout: suggest the command it was meant to be.
         if let converted = Self.switchLayout(token.value), !converted.isEmpty {
             var latin = token
             latin.value = converted
-            let names = Set(store.commands().keys).union(request.aliases.keys).union(Self.zshBuiltins)
-                .union(settings.pathCommands ? pathCommandSet() : [])
+            let names = Set(specs.keys).union(request.aliases.keys).union(Self.zshBuiltins)
+                .union(settings.pathCommands ? programs(for: request).names : [])
             for name in names.filter({ $0.hasPrefix(converted) }).sorted(by: { $0.count < $1.count || ($0.count == $1.count && $0 < $1) }).prefix(5) {
                 c.add(
                     kind: .command, names: [name], display: nil, insert: nil,
-                    description: "Keyboard layout: \(token.value) → \(name)", icon: store.commands()[name]?.icon,
+                    description: "Keyboard layout: \(token.value) → \(name)", icon: specs[name]?.icon,
                     priority: 90, hidden: nil, deprecated: nil, token: latin, appendSpace: true,
                     usageKey: "", filter: .prefix, settings: settings)
             }
@@ -585,7 +620,7 @@ public final class Engine: @unchecked Sendable {
             guard let count = used[name] else { return 0 }
             return min(60, log2(Double(count) + 1) * 15)
         }
-        for (name, info) in store.commands().sorted(by: { $0.key < $1.key }) {
+        for (name, info) in specs.sorted(by: { $0.key < $1.key }) {
             seen.insert(name)
             c.add(
                 kind: .command, names: [name], display: nil, insert: nil, description: info.description,
@@ -601,7 +636,7 @@ public final class Engine: @unchecked Sendable {
         }
         // Executables on PATH only once something is typed; there are thousands.
         guard settings.pathCommands, !token.value.isEmpty else { return }
-        for name in pathCommands() where !seen.contains(name) {
+        for name in programs(for: request).sorted where !seen.contains(name) {
             seen.insert(name)
             c.add(
                 kind: .command, names: [name], display: nil, insert: nil, description: nil, icon: nil,
@@ -610,20 +645,66 @@ public final class Engine: @unchecked Sendable {
         }
     }
 
-    private func pathCommands() -> [String] {
+    /// Tells which commands can run in the shell of one request. Made once per request:
+    /// it is asked about every command zest knows, on every key.
+    private struct Installed {
+        var shell: ShellCommands?
+        var aliases: [String: String]
+        var programs: Set<String>
+        var hidesMissing: Bool
+
+        func contains(_ name: String) -> Bool {
+            programs.contains(name) || shell?.names.contains(name) == true
+                || aliases[name] != nil || Engine.zshBuiltins.contains(name)
+        }
+
+        /// A command zest has a spec for, but the shell said it can't run.
+        func isMissing(_ info: SpecStore.CommandInfo) -> Bool {
+            hidesMissing && !info.isCustom && !contains(info.name)
+        }
+    }
+
+    private func installed(for request: CompletionRequest) -> Installed {
+        Installed(
+            shell: request.commands, aliases: request.aliases, programs: programs(for: request).names,
+            hidesMissing: settings.hideMissingCommands && request.commands != nil)
+    }
+
+    /// Reads the programs on a shell's `$PATH` before they are needed.
+    func readPrograms(_ commands: ShellCommands) {
+        _ = programs(in: Self.folders(commands.path, cwd: nil))
+    }
+
+    private func programs(for request: CompletionRequest) -> Programs {
+        // The app's own $PATH is only a guess at the shell's.
+        let path = request.commands?.path ?? ProcessShellRunner.searchPath(ProcessInfo.processInfo.environment["PATH"])
+        return programs(in: Self.folders(path, cwd: request.cwd))
+    }
+
+    private static func folders(_ path: String, cwd: String?) -> [String] {
+        path.split(separator: ":").compactMap { folder in
+            if folder.hasPrefix("/") { return String(folder) }
+            return cwd.map { ($0 as NSString).appendingPathComponent(String(folder)) }
+        }
+    }
+
+    private func programs(in folders: [String]) -> Programs {
         pathLock.lock()
         defer { pathLock.unlock() }
-        if let cache = pathCache, Date().timeIntervalSince(cache.date) < 60 { return cache.names }
-        let path = ProcessShellRunner.searchPath(ProcessInfo.processInfo.environment["PATH"])
-        var names = Set<String>()
-        for dir in path.split(separator: ":") {
-            for entry in fileSystem.list(String(dir)) where !entry.isDirectory && !entry.name.hasPrefix(".") {
-                names.insert(entry.name)
-            }
+        let now = Date()
+        // Look for installed or removed programs at most once a second.
+        if let cached = programsCache[folders], now.timeIntervalSince(cached.checked) < 1 { return cached }
+        let modified = folders.map(fileSystem.modified)
+        if var cached = programsCache[folders], cached.modified == modified {
+            cached.checked = now
+            programsCache[folders] = cached
+            return cached
         }
-        let sorted = names.sorted()
-        pathCache = (Date(), sorted)
-        return sorted
+        let names = Set(folders.flatMap(fileSystem.programs))
+        let programs = Programs(checked: now, modified: modified, sorted: names.sorted(), names: names)
+        if programsCache.count >= 8 { programsCache.removeAll() }
+        programsCache[folders] = programs
+        return programs
     }
 
     // MARK: - Files
@@ -730,9 +811,10 @@ public final class Engine: @unchecked Sendable {
         let leading = typed.count - trimmed.count
         var seen = Set<String>()
         var added = 0
+        lazy var installed = installed(for: request)  // only when an entry matches
         for entry in request.history where added < 3 {
             guard entry.hasPrefix(trimmed), entry != String(trimmed), !entry.contains("\n"),
-                  seen.insert(entry).inserted, commandExists(in: entry, request: request) else { continue }
+                  seen.insert(entry).inserted, commandExists(in: entry, installed: installed) else { continue }
             c.items.append(Completion(
                 kind: .history, name: entry, insertText: entry, description: nil, icon: nil,
                 matchedIndices: Array(0..<trimmed.count), score: -1000 - Double(added),
@@ -744,25 +826,21 @@ public final class Engine: @unchecked Sendable {
 
     /// False for history entries that failed because the command does not exist,
     /// e.g. `св ю` typed with the wrong keyboard layout.
-    private func commandExists(in line: String, request: CompletionRequest) -> Bool {
+    private func commandExists(in line: String, installed: Installed) -> Bool {
         let words = Lexer.tokenize(Array(line.unicodeScalars)).filter { $0.kind == .word }.map(\.value)
         guard let first = words.first(where: { !Self.isAssignment($0) && !Self.precommands.contains($0) }) else { return true }
         if first.contains("/") || first.hasPrefix("$") || first.hasPrefix("~") { return true }
-        if Self.zshBuiltins.contains(first) || request.aliases[first] != nil || store.commands()[first] != nil {
-            return true
-        }
-        return pathCommandSet().contains(first)
+        if installed.contains(first) { return true }
+        return store.commands()[first].map { !installed.isMissing($0) } ?? false
     }
 
-    private var pathSet: (date: Date, names: Set<String>)?
-
-    private func pathCommandSet() -> Set<String> {
-        if let cache = pathSet, Date().timeIntervalSince(cache.date) < 60 { return cache.names }
-        let names = Set(pathCommands())
-        pathSet = (Date(), names)
-        return names
-    }
-
+    /// Commands that run another command on this Mac. Others, like `npx` or
+    /// `docker exec`, run programs that need not be installed here.
+    static let localRunners: Set<String> = [
+        "sudo", "doas", "time", "env", "xargs", "nohup", "nice", "hyperfine", "watchexec",
+        "command", "exec", "noglob", "nocorrect", "-", "repeat",
+        "if", "then", "elif", "else", "while", "until", "do",
+    ]
 
     /// How often each command starts a line in the history.
     static func commandCounts(_ history: [String]) -> [String: Int] {

@@ -110,6 +110,7 @@ private struct BehaviorTab: View {
     @AppStorage(Pref.history) private var history = true
     @AppStorage(Pref.ghostText) private var ghostText = true
     @AppStorage(Pref.pathCommands) private var pathCommands = true
+    @AppStorage(Pref.hideMissingCommands) private var hideMissingCommands = true
 
     var body: some View {
         Form {
@@ -128,6 +129,7 @@ private struct BehaviorTab: View {
                 Toggle("Fuzzy matching (\"gco\" finds \"git-checkout\")", isOn: $fuzzy)
                 Toggle("Suggest commands from history", isOn: $history)
                 Toggle("Suggest every program on $PATH", isOn: $pathCommands)
+                Toggle("Hide commands that are not installed", isOn: $hideMissingCommands)
                 Toggle("Ghost text from history (new terminals)", isOn: $ghostText)
             }
         }
