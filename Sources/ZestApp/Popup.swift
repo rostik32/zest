@@ -184,6 +184,7 @@ final class PopupController {
         case "Apple_Terminal": return bundle == "com.apple.Terminal"
         case "iTerm.app": return bundle == "com.googlecode.iterm2"
         case "rex": return bundle == "com.superlogical.rex"
+        case "tern": return bundle == "so.stencil.tern"
         case "vscode": return bundle == "com.microsoft.VSCode" || bundle.hasPrefix("com.todesktop.")
             || bundle == "com.vscodium" || bundle == "com.microsoft.VSCodeInsiders"
         default: return false
