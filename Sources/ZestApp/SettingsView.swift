@@ -110,6 +110,7 @@ private struct BehaviorTab: View {
     @AppStorage(Pref.fuzzy) private var fuzzy = true
     @AppStorage(Pref.history) private var history = true
     @AppStorage(Pref.ghostText) private var ghostText = true
+    @AppStorage(Pref.historySearch) private var historySearch = false
     @AppStorage(Pref.pathCommands) private var pathCommands = true
     @AppStorage(Pref.hideMissingCommands) private var hideMissingCommands = true
 
@@ -128,6 +129,7 @@ private struct BehaviorTab: View {
                 LabeledContent("↑ ↓", value: "Choose a suggestion")
                 LabeledContent("Esc", value: "Close the popup")
                 LabeledContent("→", value: "Accept the grey ghost text")
+                Toggle("Ctrl-R searches your history (new terminals)", isOn: $historySearch)
             }
             Section("Suggestions") {
                 Toggle("Fuzzy matching (\"gco\" finds \"git-checkout\")", isOn: $fuzzy)

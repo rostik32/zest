@@ -112,6 +112,7 @@ final class AppModel: ObservableObject {
     }
 
     private var lastGhostText: Bool?
+    private var lastHistorySearch: Bool?
 
     private func applyPreferences() {
         let d = Pref.defaults
@@ -126,6 +127,7 @@ final class AppModel: ObservableObject {
 
         var controllerSettings = CompletionController.Settings()
         controllerSettings.enabled = enabled
+        controllerSettings.historySearch = d.bool(forKey: Pref.historySearch)
         controllerSettings.enter = CompletionController.EnterBehavior(rawValue: d.string(forKey: Pref.enter) ?? "") ?? .smart
         controllerSettings.tab = CompletionController.TabBehavior(rawValue: d.string(forKey: Pref.tab) ?? "") ?? .insert
         controller.settings = controllerSettings
@@ -143,9 +145,11 @@ final class AppModel: ObservableObject {
         popup.matchEditor = d.bool(forKey: Pref.themeMatchesEditor)
         popup.refreshPalette()
         let ghost = d.bool(forKey: Pref.ghostText)
-        if ghost != lastGhostText {
+        let search = d.bool(forKey: Pref.historySearch)
+        if ghost != lastGhostText || search != lastHistorySearch {
             lastGhostText = ghost
-            ShellIntegration.writeSettings(ghostText: ghost)
+            lastHistorySearch = search
+            ShellIntegration.writeSettings(ghostText: ghost, historySearch: search)
         }
         if !enabled { popup.hide() }
     }

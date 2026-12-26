@@ -35,6 +35,7 @@ typeset -gx ZEST_SESSION="$$-$RANDOM"
 
 # Settings written by Zest.app.
 typeset -g ZEST_GHOST_TEXT=1
+typeset -g ZEST_HISTORY_SEARCH=0
 [[ -r "$HOME/Library/Application Support/zest/settings.zsh" ]] && source "$HOME/Library/Application Support/zest/settings.zsh"
 
 # --- Connection -----------------------------------------------------------------
@@ -92,8 +93,8 @@ _zest_line() {
   REPLY="$ZEST_SESSION"$'\x1f'"$PWD"$'\x1f'"$CURSOR"$'\x1f'"${BUFFER//$newline/$separator}"
 }
 
-# Asks the app what a key should do. Prints "pass", "ok" or "set".
-# For "set", the new cursor and buffer are in $_zest_cursor and $_zest_buffer.
+# Asks the app what a key should do. Sets REPLY to "pass", "ok", "set" or
+# "recall". For the last two, the new cursor and buffer are in $_zest_cursor and $_zest_buffer.
 _zest_ask() {
   _zest_connect || { REPLY=pass; return; }
   (( _zest_seq++ ))
@@ -105,7 +106,7 @@ _zest_ask() {
     parts=("${(@ps:\x1f:)line}")
     [[ "${parts[1]}" == r && "${parts[2]}" == "$_zest_seq" ]] || continue
     REPLY=${parts[3]}
-    if [[ $REPLY == set ]]; then
+    if [[ $REPLY == (set|recall) ]]; then
       _zest_cursor=${parts[4]}
       _zest_buffer=${parts[5]//$'\x1e'/$'\n'}
     fi
@@ -185,6 +186,8 @@ _zest_finish() {
 
 _zest_preexec() {
   local newline=$'\n' separator=$'\x1e'
+  # With this option a leading space keeps a command out of the history.
+  [[ -o histignorespace && "$1" == ' '* ]] && return
   [[ -n "$_zest_fd" ]] && _zest_write "exec"$'\x1f'"$ZEST_SESSION"$'\x1f'"${1//$newline/$separator}"
 }
 
@@ -221,10 +224,21 @@ _zest_apply() {
   _zest_connect && _zest_line && _zest_write "line"$'\x1f'"$REPLY"
 }
 
+# A line found with Ctrl-R: like one recalled with ↑, no popup until it is edited.
+_zest_apply_recalled() {
+  BUFFER=$_zest_buffer
+  CURSOR=$_zest_cursor
+  _zest_recalled=$BUFFER
+  _zest_last="$CURSOR:$BUFFER"
+  _zest_ghost
+  _zest_connect && _zest_write "end"$'\x1f'"$ZEST_SESSION"
+}
+
 _zest_key() {
   if _zest_is_recalled; then REPLY=pass; else _zest_ask "$1"; fi
   case $REPLY in
     set) _zest_apply ;;
+    recall) _zest_apply_recalled ;;
     ok) ;;
     *) _zest_fallback "$KEYS" ;;
   esac
@@ -244,6 +258,17 @@ _zest_up()     { _zest_arrow up }
 _zest_down()   { _zest_arrow down }
 _zest_enter()  { _zest_key enter }
 _zest_escape() { _zest_key escape }
+
+# Ctrl-R, when turned on in Settings: the popup lists the history, and what you type
+# narrows it.
+_zest_search() {
+  _zest_recalled=""
+  # On an empty line the terminal has not been asked for its cursor yet.
+  if (( _zest_ask_position )) && [[ -z "$BUFFER" ]] && _zest_connect; then
+    _zest_where "$CURSOR"
+  fi
+  _zest_key search
+}
 
 _zest_right() {
   # → at the end of the line accepts the ghost text.
@@ -288,6 +313,7 @@ zle -N _zest_down
 zle -N _zest_enter
 zle -N _zest_escape
 zle -N _zest_right
+zle -N _zest_search
 zle -N _zest_redraw
 zle -N _zest_finish
 zle -N _zest_start
@@ -303,6 +329,7 @@ _zest_bind $'\r' _zest_enter
 _zest_bind $'\e' _zest_escape
 _zest_bind $'\e[C' _zest_right
 _zest_bind $'\eOC' _zest_right
+(( ZEST_HISTORY_SEARCH )) && _zest_bind $'\x12' _zest_search
 if [[ -n $_zest_keys_file ]]; then
   zmodload -F zsh/files b:zf_rm 2>/dev/null && zf_rm -f -- $_zest_keys_file || command rm -f -- $_zest_keys_file
 fi

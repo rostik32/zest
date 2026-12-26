@@ -29,7 +29,11 @@ check() {
   # One key at a time, like a person types: zle skips redraws while input is pending.
   local key
   for key in "${(@s:|:)keys}"; do
-    [[ $key == SLEEP ]] && { sleep 1.0; continue; }
+    if [[ $key == SLEEP ]]; then
+      # Keep reading: zsh does not get to its prompt while its output waits.
+      repeat 10; do sleep 0.1; while zpty -r -t z _ 2>/dev/null; do :; done; done
+      continue
+    fi
     zpty -w -n z "$key"
     sleep 0.08
     zpty -r -t z _ 2>/dev/null
@@ -88,11 +92,25 @@ check "a function is suggested" "k|u|b|e|c|"$'\t' "kubectl " "$system kubectl() 
 check "a builtin is suggested" "p|u|s|h|"$'\t' "pushd " "$system"
 check "a change of PATH is noticed" "a|d|d| |"$'\r'"|SLEEP|k|u|b|e|c|"$'\t' "kubectl " "$system add() { path+=('$bin') };"
 
-# The settings that are off by default: Tab goes through the list.
-more="ZEST_SOCKET='${socket}2';"
-back=$'\e[Z'
+# The settings that are off by default: Tab goes through the list, Ctrl-R searches the history.
+print -rl -- 'git checkout main' 'docker ps -a' 'print one two' > ${socket:h}/history
+more="ZEST_SOCKET='${socket}2' HISTFILE='${socket:h}/history';"
+# Until zsh is at its prompt the terminal takes Ctrl-R (reprint) for itself: wait.
+back=$'\e[Z' ctrl_r=$'\x12' first_ctrl_r=$'SLEEP|\x12'
 check "tab goes to the next suggestion" "g|i|t| |c|h|e|c|"$'\t|\r' "git cherry-pick " "$more"
 check "shift-tab goes back" "g|i|t| |c|h|e|c|"$'\t|'"$back|"$'\t|'"$back|"$'\r' "git checkout " "$more"
+# Settings come from the home folder, as Zest.app writes them.
+on=${socket:h}/home
+mkdir -p "$on/Library/Application Support/zest"
+print 'ZEST_GHOST_TEXT=0\nZEST_HISTORY_SEARCH=1' > "$on/Library/Application Support/zest/settings.zsh"
+mine="mine() { BUFFER=mine }; zle -N mine; bindkey '^R' mine;"
+check "ctrl-r keeps its widget by default" "$first_ctrl_r" "mine" "$more HOME='${socket:h}'; $mine"
+check "ctrl-r keeps its widget after turning it off" "$first_ctrl_r" "mine" "HOME='$on'; $mine"
+more+=" HOME='$on';"
+check "ctrl-r finds a command" "$first_ctrl_r|c|h|e|c|k|"$'\r' "git checkout main" "$more"
+check "ctrl-r searches what is typed" "p|s|$ctrl_r|"$'\r' "docker ps -a" "$more"
+check "ctrl-r twice takes the one before" "$first_ctrl_r|$ctrl_r|"$'\r' "docker ps -a" "$more"
+check "escape leaves what was typed" "$first_ctrl_r|c|h|e|c|k|"$'\e'"|SLEEP|x" "checkx" "$more"
 
 # Terminals like Ghostty and Rex are asked where the cursor is (CSI 6n). Keys typed
 # before the terminal answers must not get lost.

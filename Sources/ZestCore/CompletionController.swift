@@ -26,6 +26,8 @@ public final class CompletionController: @unchecked Sendable {
         public var enter: EnterBehavior = .smart
         public var tab: TabBehavior = .insert
         public var enabled = true
+        /// Ctrl-R searches the history.
+        public var historySearch = false
         public init() {}
     }
 
@@ -70,6 +72,8 @@ public final class CompletionController: @unchecked Sendable {
     private var navigated = false
     /// A suggestion was clicked: the Tab that follows inserts it, whatever Tab does.
     private var clicked = false
+    /// While Ctrl-R searches the history: the line is what to look for.
+    private var search: (session: String, history: HistorySearch)?
     /// Esc hides the popup until the line changes.
     private var dismissedLine: String?
 
@@ -98,6 +102,7 @@ public final class CompletionController: @unchecked Sendable {
     /// terminal window closed or changed size.
     public func hide() {
         queue.async {
+            self.search = nil
             self.dismissedLine = self.state.line?.buffer
             self.publish(visible: false)
         }
@@ -122,8 +127,12 @@ public final class CompletionController: @unchecked Sendable {
         queue.sync {
             guard state.visible, state.items.indices.contains(index), let line = state.line else { return nil }
             state.selected = index
-            guard case .set(let cursor, let buffer) = acceptSelected(line) else { return nil }
-            return ShellProtocol.Line(session: line.session, cwd: line.cwd, cursor: cursor, buffer: buffer)
+            switch acceptSelected(line) {
+            case .set(let cursor, let buffer), .recall(let cursor, let buffer):
+                return ShellProtocol.Line(session: line.session, cwd: line.cwd, cursor: cursor, buffer: buffer)
+            case .pass, .consumed:
+                return nil
+            }
         }
     }
 
@@ -151,6 +160,7 @@ public final class CompletionController: @unchecked Sendable {
             return press(key, line: line)
         case .end(let session):
             if session == state.session {
+                search = nil
                 dismissedLine = nil
                 state.line = nil
                 publish(visible: false)
@@ -165,6 +175,7 @@ public final class CompletionController: @unchecked Sendable {
         case .disconnected(let session):
             sessions[session] = nil
             if session == state.session {
+                search = nil
                 dismissedLine = nil
                 state.line = nil
                 publish(visible: false)
@@ -175,6 +186,7 @@ public final class CompletionController: @unchecked Sendable {
 
     private func update(_ line: ShellProtocol.Line) {
         let previous = state.line
+        if search?.session != line.session { search = nil }
         let session = sessions[line.session] ?? Session()
         state.session = line.session
         state.app = session.app
@@ -197,6 +209,16 @@ public final class CompletionController: @unchecked Sendable {
 
     private func compute(keepSelection: Bool) {
         guard let line = state.line else { return }
+        if let search, settings.enabled, !line.buffer.contains("\n") {
+            let picked = keepSelection && navigated ? state.selected : 0
+            result = .empty
+            state.items = search.history.items(for: line.buffer, fuzzy: engine.settings.fuzzy, limit: engine.settings.maxItems)
+            state.isLoading = false
+            state.selected = state.items.indices.contains(picked) ? picked : 0
+            publish(visible: !state.items.isEmpty)
+            return
+        }
+        search = nil
         let session = sessions[line.session] ?? Session()
         guard settings.enabled, !line.buffer.trimmingCharacters(in: .whitespaces).isEmpty,
               !line.buffer.contains("\n") else {
@@ -232,14 +254,16 @@ public final class CompletionController: @unchecked Sendable {
     // MARK: - Keys
 
     private func press(_ key: ShellProtocol.Key, line: ShellProtocol.Line) -> ShellProtocol.Reply {
+        if key == .search, search == nil { return startSearch(line) }
         guard state.visible, !state.items.isEmpty else { return .pass }
         let last = state.items.count - 1
         switch key {
         case .up:
             return move(to: max(state.selected - 1, 0))
-        case .down:
+        case .down, .search:  // Ctrl-R again: an older command
             return move(to: min(state.selected + 1, last))
         case .escape:
+            search = nil
             dismissedLine = line.buffer
             publish(visible: false)
             return .consumed
@@ -250,7 +274,7 @@ public final class CompletionController: @unchecked Sendable {
             if settings.tab == .insert { return .pass }
             return move(to: state.selected == 0 ? last : state.selected - 1)
         case .enter:
-            if settings.tab == .cycle, navigated { return acceptSelected(line) }
+            if search != nil || (settings.tab == .cycle && navigated) { return acceptSelected(line) }
             switch settings.enter {
             case .run:
                 publish(visible: false)
@@ -274,6 +298,19 @@ public final class CompletionController: @unchecked Sendable {
         }
     }
 
+    private func startSearch(_ line: ShellProtocol.Line) -> ShellProtocol.Reply {
+        guard settings.historySearch, settings.enabled, !line.buffer.contains("\n") else { return .pass }
+        search = (line.session, HistorySearch(history.entries))
+        dismissedLine = nil
+        navigated = false
+        clicked = false
+        compute(keepSelection: false)
+        if state.visible { return .consumed }
+        // Nothing found: leave Ctrl-R to the shell.
+        search = nil
+        return .pass
+    }
+
     private func move(to index: Int) -> ShellProtocol.Reply {
         state.selected = index
         navigated = true
@@ -285,11 +322,15 @@ public final class CompletionController: @unchecked Sendable {
     private func acceptSelected(_ line: ShellProtocol.Line) -> ShellProtocol.Reply {
         guard let item = state.selectedItem else { return .pass }
         let applied = Engine.apply(item, buffer: line.buffer, cursor: line.cursor)
-        engine.usage?.record(item.usageKey)
+        let searched = search != nil
+        search = nil
+        if !searched { engine.usage?.record(item.usageKey) }
         navigated = false
         clicked = false
         publish(visible: false)
-        return .set(cursor: applied.cursor, buffer: applied.buffer)
+        return searched
+            ? .recall(cursor: applied.cursor, buffer: applied.buffer)
+            : .set(cursor: applied.cursor, buffer: applied.buffer)
     }
 }
 

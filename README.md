@@ -116,6 +116,7 @@ Type a command. The popup appears while you type and disappears when there is no
 | <kbd>Enter</kbd> | Insert while you are typing a word; after a space or a folder's `/` it runs the command. You can change this in Settings. |
 | <kbd>Esc</kbd> | Close the popup for this line |
 | <kbd>→</kbd> | Accept the grey ghost text from your history |
+| <kbd>Ctrl</kbd>+<kbd>R</kbd> | Search your history: type to narrow the list, <kbd>Enter</kbd> puts the command on the line without running it. Off by default, so fzf and others keep the key; turn it on in Settings |
 | Mouse | Scroll the list; click a suggestion to insert it |
 
 When the popup is closed, every key does exactly what it did before, including your own key

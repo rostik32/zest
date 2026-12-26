@@ -9,6 +9,7 @@ enum Pref {
     static let fuzzy = "fuzzy"
     static let history = "historySuggestions"
     static let ghostText = "ghostText"
+    static let historySearch = "historySearch"
     static let pathCommands = "pathCommands"
     static let hideMissingCommands = "hideMissingCommands"
     static let rows = "visibleRows"
@@ -33,6 +34,7 @@ enum Pref {
             fuzzy: true,
             history: true,
             ghostText: true,
+            historySearch: false,
             pathCommands: true,
             hideMissingCommands: true,
             rows: 8,

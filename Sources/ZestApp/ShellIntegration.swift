@@ -38,10 +38,11 @@ enum ShellIntegration {
     }
 
     /// Settings the shell reads when it starts.
-    static func writeSettings(ghostText: Bool) {
+    static func writeSettings(ghostText: Bool, historySearch: Bool) {
         let text = """
         # Written by Zest.app; changes here are overwritten.
         ZEST_GHOST_TEXT=\(ghostText ? 1 : 0)
+        ZEST_HISTORY_SEARCH=\(historySearch ? 1 : 0)
 
         """
         try? FileManager.default.createDirectory(at: Paths.appSupport, withIntermediateDirectories: true)

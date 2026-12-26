@@ -59,11 +59,11 @@ One message per line. Fields are separated by `U+001F`; newlines inside the comm
 | zsh | `aliases` | session id, `name=value`… |
 | zsh | `commands` | session id, `$PATH`, functions, builtins and reserved words…; sent after `hello` and when `$PATH` changes |
 | zsh | `line` | session id, folder, cursor, line |
-| zsh | `key` | sequence number, `tab`/`shift-tab`/`up`/`down`/`enter`/`escape`, session id, folder, cursor, line |
+| zsh | `key` | sequence number, `tab`/`shift-tab`/`up`/`down`/`enter`/`escape`/`search` (Ctrl-R), session id, folder, cursor, line |
 | zsh | `end` | session id (the line was run, cancelled or taken from the history) |
 | zsh | `exec` | session id, command (for history suggestions) |
 | zsh | `pos` | session id, row, column, rows, columns, cursor index at that moment (Ghostty only) |
-| app | `r` | sequence number, `pass` / `ok` / `set`, [cursor, line] — the answer to `key` |
+| app | `r` | sequence number, `pass` / `ok` / `set` / `recall` (a line from the history), [cursor, line] — the answer to `key` |
 
 The socket file is created with mode `0600` in a folder only you can read.
 
