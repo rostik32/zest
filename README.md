@@ -111,7 +111,7 @@ Type a command. The popup appears while you type and disappears when there is no
 
 | Key | What it does |
 | --- | --- |
-| <kbd>Tab</kbd> | Insert the selected suggestion |
+| <kbd>Tab</kbd> | Insert the selected suggestion. Or, if you choose so in Settings, <kbd>Tab</kbd> and <kbd>Shift</kbd>+<kbd>Tab</kbd> go through the list and <kbd>Enter</kbd> inserts |
 | <kbd>↑</kbd> <kbd>↓</kbd> | Choose a suggestion. In your history the popup stays closed until you edit the line. |
 | <kbd>Enter</kbd> | Insert while you are typing a word; after a space or a folder's `/` it runs the command. You can change this in Settings. |
 | <kbd>Esc</kbd> | Close the popup for this line |
@@ -122,7 +122,7 @@ When the popup is closed, every key does exactly what it did before, including y
 bindings and zsh's own completion.
 
 The menu bar icon lets you turn suggestions on and off (<kbd>⌘P</kbd>), open **Settings**, check for
-updates, reload specs or quit. In Settings you can change the Enter key behavior, fuzzy matching,
+updates, reload specs or quit. In Settings you can change what Enter and Tab do, fuzzy matching,
 history suggestions, hiding commands that are not installed, the theme, the font, the popup width and the number of visible rows.
 
 <p align="center">

@@ -9,6 +9,9 @@ dir=$(mktemp -d /tmp/zest-test.XXXXXX)
 socket="$dir/s"
 ZEST_RESOURCES="$root" "$bin/zest" serve --socket "$socket" > "$dir/server.log" 2>&1 &
 server=$!
-trap 'kill $server 2>/dev/null; rm -rf "$dir"' EXIT
-for _ in $(seq 50); do [ -S "$socket" ] && break; sleep 0.1; done
+# A second server with the settings that are off by default.
+ZEST_RESOURCES="$root" "$bin/zest" serve --socket "$dir/s2" --tab-cycles > "$dir/server2.log" 2>&1 &
+server2=$!
+trap 'kill $server $server2 2>/dev/null; rm -rf "$dir"' EXIT
+for _ in $(seq 50); do [ -S "$socket" ] && [ -S "$dir/s2" ] && break; sleep 0.1; done
 zsh -f "$root/Tests/zsh/integration.zsh" "$bin/zest" "$socket" "$root"

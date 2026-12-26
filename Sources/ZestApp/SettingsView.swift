@@ -106,6 +106,7 @@ private struct GeneralTab: View {
 
 private struct BehaviorTab: View {
     @AppStorage(Pref.enter) private var enter = CompletionController.EnterBehavior.smart.rawValue
+    @AppStorage(Pref.tab) private var tab = CompletionController.TabBehavior.insert.rawValue
     @AppStorage(Pref.fuzzy) private var fuzzy = true
     @AppStorage(Pref.history) private var history = true
     @AppStorage(Pref.ghostText) private var ghostText = true
@@ -120,7 +121,10 @@ private struct BehaviorTab: View {
                     Text("Always insert the suggestion").tag(CompletionController.EnterBehavior.insert.rawValue)
                     Text("Always run the command").tag(CompletionController.EnterBehavior.run.rawValue)
                 }
-                LabeledContent("Tab", value: "Insert the suggestion")
+                Picker("Tab", selection: $tab) {
+                    Text("Insert the suggestion").tag(CompletionController.TabBehavior.insert.rawValue)
+                    Text("Next suggestion; Shift-Tab: previous; Enter: insert").tag(CompletionController.TabBehavior.cycle.rawValue)
+                }
                 LabeledContent("↑ ↓", value: "Choose a suggestion")
                 LabeledContent("Esc", value: "Close the popup")
                 LabeledContent("→", value: "Accept the grey ghost text")

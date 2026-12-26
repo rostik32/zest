@@ -127,6 +127,7 @@ final class AppModel: ObservableObject {
         var controllerSettings = CompletionController.Settings()
         controllerSettings.enabled = enabled
         controllerSettings.enter = CompletionController.EnterBehavior(rawValue: d.string(forKey: Pref.enter) ?? "") ?? .smart
+        controllerSettings.tab = CompletionController.TabBehavior(rawValue: d.string(forKey: Pref.tab) ?? "") ?? .insert
         controller.settings = controllerSettings
 
         let model = popup.model

@@ -300,11 +300,15 @@ struct Serve: ParsableCommand {
     @ArgumentParser.Option(help: "Socket path.")
     var socket: String = Paths.socket.path + ".debug"
 
+    @Flag(help: "Tab and Shift-Tab go through the suggestions.")
+    var tabCycles = false
+
     @OptionGroup var specs: SpecOptions
 
     func run() throws {
         let engine = Engine(store: specs.store())
         let controller = CompletionController(engine: engine)
+        if tabCycles { controller.settings.tab = .cycle }
         controller.onChange = { state in
             let line = state.line.map { "\($0.buffer)|" } ?? ""
             if state.visible {
