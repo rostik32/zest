@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.13 — 2026-12-26
+
+- ↑ and ↓ go through your history without the popup getting in the way. A line from the history
+  opens the popup only after you edit it, also when it came from Ctrl-P or Ctrl-R. Thanks to
+  @ptran32 and @fatalwithin for the report! (#34)
+- Enter runs the command after a folder's `/`. `cd drills/` changes to that folder instead of
+  adding the first folder in it; pick one with the arrows or press Tab to go deeper. Thanks to
+  @ptran32 for the report! (#33)
+- zest works in the Tern terminal. Thanks to @pazhanir! (#35)
+
 ## 0.1.12 — 2026-12-18
 
 - Completing a folder inside quotes keeps the closing quote. `cd "/Applications"` becomes
