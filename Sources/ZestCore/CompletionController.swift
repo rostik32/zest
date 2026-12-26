@@ -14,8 +14,17 @@ public final class CompletionController: @unchecked Sendable {
         case run
     }
 
+    public enum TabBehavior: String, Sendable, CaseIterable {
+        /// Tab inserts the selection.
+        case insert
+        /// Tab and Shift-Tab move through the list and start over at its ends. Enter
+        /// inserts what you picked, also when it otherwise always runs the command.
+        case cycle
+    }
+
     public struct Settings: Sendable, Equatable {
         public var enter: EnterBehavior = .smart
+        public var tab: TabBehavior = .insert
         public var enabled = true
         public init() {}
     }
@@ -59,6 +68,8 @@ public final class CompletionController: @unchecked Sendable {
     private var state = State.hidden
     private var result = CompletionResult.empty
     private var navigated = false
+    /// A suggestion was clicked: the Tab that follows inserts it, whatever Tab does.
+    private var clicked = false
     /// Esc hides the popup until the line changes.
     private var dismissedLine: String?
 
@@ -100,6 +111,7 @@ public final class CompletionController: @unchecked Sendable {
             guard state.visible, state.items.indices.contains(index) else { return false }
             state.selected = index
             navigated = true
+            clicked = true
             publish(visible: true)
             return true
         }
@@ -171,7 +183,10 @@ public final class CompletionController: @unchecked Sendable {
         state.line = line
         if let dismissed = dismissedLine, dismissed != line.buffer { dismissedLine = nil }
         // A new word starts a new selection.
-        if previous?.buffer != line.buffer { navigated = false }
+        if previous?.buffer != line.buffer {
+            navigated = false
+            clicked = false
+        }
         compute(keepSelection: previous?.buffer == line.buffer)
     }
 
@@ -218,24 +233,24 @@ public final class CompletionController: @unchecked Sendable {
 
     private func press(_ key: ShellProtocol.Key, line: ShellProtocol.Line) -> ShellProtocol.Reply {
         guard state.visible, !state.items.isEmpty else { return .pass }
+        let last = state.items.count - 1
         switch key {
         case .up:
-            if state.selected > 0 { state.selected -= 1 }
-            navigated = true
-            publish(visible: true)
-            return .consumed
+            return move(to: max(state.selected - 1, 0))
         case .down:
-            if state.selected < state.items.count - 1 { state.selected += 1 }
-            navigated = true
-            publish(visible: true)
-            return .consumed
+            return move(to: min(state.selected + 1, last))
         case .escape:
             dismissedLine = line.buffer
             publish(visible: false)
             return .consumed
         case .tab:
-            return acceptSelected(line)
+            if settings.tab == .insert || clicked { return acceptSelected(line) }
+            return move(to: state.selected == last ? 0 : state.selected + 1)
+        case .shiftTab:
+            if settings.tab == .insert { return .pass }
+            return move(to: state.selected == 0 ? last : state.selected - 1)
         case .enter:
+            if settings.tab == .cycle, navigated { return acceptSelected(line) }
             switch settings.enter {
             case .run:
                 publish(visible: false)
@@ -259,11 +274,20 @@ public final class CompletionController: @unchecked Sendable {
         }
     }
 
+    private func move(to index: Int) -> ShellProtocol.Reply {
+        state.selected = index
+        navigated = true
+        clicked = false
+        publish(visible: true)
+        return .consumed
+    }
+
     private func acceptSelected(_ line: ShellProtocol.Line) -> ShellProtocol.Reply {
         guard let item = state.selectedItem else { return .pass }
         let applied = Engine.apply(item, buffer: line.buffer, cursor: line.cursor)
         engine.usage?.record(item.usageKey)
         navigated = false
+        clicked = false
         publish(visible: false)
         return .set(cursor: applied.cursor, buffer: applied.buffer)
     }

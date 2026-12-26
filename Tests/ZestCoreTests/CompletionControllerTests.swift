@@ -76,6 +76,49 @@ import Testing
         #expect(!controller.select(index: 99))
     }
 
+    @Test func tabCyclesAndEnterInserts() throws {
+        // Even when Enter always runs the command: nothing else would insert.
+        for enter in CompletionController.EnterBehavior.allCases {
+            controller.settings.enter = enter
+            controller.settings.tab = .cycle
+            type("")
+            type("git ")
+            let count = controller.current.items.count
+            #expect(count > 2)
+            #expect(press(.tab, "git ") == .consumed)
+            #expect(controller.current.selected == 1)
+            #expect(press(.shiftTab, "git ") == .consumed)
+            #expect(press(.shiftTab, "git ") == .consumed)
+            #expect(controller.current.selected == count - 1)  // before the first comes the last
+            #expect(press(.tab, "git ") == .consumed)
+            #expect(controller.current.selected == 0)
+            #expect(press(.enter, "git ") == .set(cursor: 13, buffer: "git checkout "))
+        }
+    }
+
+    @Test func tabCyclingKeepsEnterUntilYouPick() {
+        controller.settings.tab = .cycle
+        type("git ")
+        #expect(press(.enter, "git ") == .pass)
+        controller.settings.enter = .run
+        type("git chec")
+        #expect(press(.enter, "git chec") == .pass)
+    }
+
+    @Test func aClickInsertsWhenTabCycles() throws {
+        controller.settings.tab = .cycle
+        type("git c")
+        let index = try #require(controller.current.items.firstIndex { $0.name == "clone" })
+        #expect(controller.select(index: index))
+        #expect(press(.tab, "git c") == .set(cursor: 10, buffer: "git clone "))
+    }
+
+    @Test func shiftTabIsLeftAloneWhenTabInserts() {
+        type("git c")
+        #expect(press(.shiftTab, "git c") == .pass)
+        #expect(controller.current.visible)
+    }
+
     @Test func arrowsMoveSelection() {
         type("git c")
         #expect(press(.down, "git c") == .consumed)

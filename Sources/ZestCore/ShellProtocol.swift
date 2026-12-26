@@ -47,6 +47,7 @@ public enum ShellProtocol {
 
     public enum Key: String, Sendable {
         case tab, up, down, enter, escape
+        case shiftTab = "shift-tab"
     }
 
     public enum Message: Equatable, Sendable {

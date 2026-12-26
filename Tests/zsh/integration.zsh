@@ -88,6 +88,12 @@ check "a function is suggested" "k|u|b|e|c|"$'\t' "kubectl " "$system kubectl() 
 check "a builtin is suggested" "p|u|s|h|"$'\t' "pushd " "$system"
 check "a change of PATH is noticed" "a|d|d| |"$'\r'"|SLEEP|k|u|b|e|c|"$'\t' "kubectl " "$system add() { path+=('$bin') };"
 
+# The settings that are off by default: Tab goes through the list.
+more="ZEST_SOCKET='${socket}2';"
+back=$'\e[Z'
+check "tab goes to the next suggestion" "g|i|t| |c|h|e|c|"$'\t|\r' "git cherry-pick " "$more"
+check "shift-tab goes back" "g|i|t| |c|h|e|c|"$'\t|'"$back|"$'\t|'"$back|"$'\r' "git checkout " "$more"
+
 # Terminals like Ghostty and Rex are asked where the cursor is (CSI 6n). Keys typed
 # before the terminal answers must not get lost.
 check_position() {

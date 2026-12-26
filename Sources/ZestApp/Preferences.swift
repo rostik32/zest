@@ -5,6 +5,7 @@ import ZestCore
 enum Pref {
     static let enabled = "enabled"
     static let enter = "enterBehavior"
+    static let tab = "tabBehavior"
     static let fuzzy = "fuzzy"
     static let history = "historySuggestions"
     static let ghostText = "ghostText"
@@ -28,6 +29,7 @@ enum Pref {
         UserDefaults.standard.register(defaults: [
             enabled: true,
             enter: CompletionController.EnterBehavior.smart.rawValue,
+            tab: CompletionController.TabBehavior.insert.rawValue,
             fuzzy: true,
             history: true,
             ghostText: true,

@@ -1,7 +1,7 @@
 # zest — zsh integration.
 #
 # Sends the command line to Zest.app while you type, and lets the popup handle
-# Tab, ↑, ↓, Enter and Esc while it is open. When the popup is closed (or the app
+# Tab, Shift-Tab, ↑, ↓, Enter and Esc while it is open. When the popup is closed (or the app
 # is not running) every key does what it did before.
 #
 # Load it at the END of ~/.zshrc, after other plugins have set their key bindings:
@@ -239,6 +239,7 @@ _zest_arrow() {
 }
 
 _zest_tab()    { _zest_key tab }
+_zest_shift_tab() { _zest_key shift-tab }
 _zest_up()     { _zest_arrow up }
 _zest_down()   { _zest_arrow down }
 _zest_enter()  { _zest_key enter }
@@ -281,6 +282,7 @@ _zest_bind() {
 }
 
 zle -N _zest_tab
+zle -N _zest_shift_tab
 zle -N _zest_up
 zle -N _zest_down
 zle -N _zest_enter
@@ -292,6 +294,7 @@ zle -N _zest_start
 
 # Raw key sequences, so they match $KEYS in _zest_fallback.
 _zest_bind $'\t' _zest_tab
+_zest_bind $'\e[Z' _zest_shift_tab
 _zest_bind $'\e[A' _zest_up
 _zest_bind $'\eOA' _zest_up
 _zest_bind $'\e[B' _zest_down

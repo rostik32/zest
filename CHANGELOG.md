@@ -8,6 +8,9 @@
   @ptran32 for the idea! (#32)
 - Programs in folders only your shell knows, such as those added by nvm, pnpm or a virtual
   environment, are suggested too. Newly installed ones appear right away.
+- Tab and Shift-Tab can go through the suggestions, and Enter inserts the one you picked. Choose
+  this in Settings under **Behavior**; by default Tab still inserts. Thanks to @ptran32 for the
+  idea! (#29)
 
 ## 0.1.13 — 2026-12-26
 

@@ -34,7 +34,7 @@ terminal. The price is that only zsh is supported.
 
 1. **Sends the line.** A `line-pre-redraw` hook sends `$BUFFER`, `$CURSOR` and `$PWD` whenever they
    change. It does not wait for an answer.
-2. **Asks about keys.** Tab, ↑, ↓, Enter and Esc are bound to small widgets. Each asks the app what
+2. **Asks about keys.** Tab, Shift-Tab, ↑, ↓, Enter and Esc are bound to small widgets. Each asks the app what
    to do and waits up to 250 ms for one of three answers: *pass* (do what the key normally does;
    the widget calls the key's previous binding), *consumed* (the popup used the key) or *set* (replace
    the line and cursor).
@@ -59,7 +59,7 @@ One message per line. Fields are separated by `U+001F`; newlines inside the comm
 | zsh | `aliases` | session id, `name=value`… |
 | zsh | `commands` | session id, `$PATH`, functions, builtins and reserved words…; sent after `hello` and when `$PATH` changes |
 | zsh | `line` | session id, folder, cursor, line |
-| zsh | `key` | sequence number, `tab`/`up`/`down`/`enter`/`escape`, session id, folder, cursor, line |
+| zsh | `key` | sequence number, `tab`/`shift-tab`/`up`/`down`/`enter`/`escape`, session id, folder, cursor, line |
 | zsh | `end` | session id (the line was run, cancelled or taken from the history) |
 | zsh | `exec` | session id, command (for history suggestions) |
 | zsh | `pos` | session id, row, column, rows, columns, cursor index at that moment (Ghostty only) |
