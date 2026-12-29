@@ -113,13 +113,22 @@ final class JSRuntime {
         let generatorContext: [String: Any] = [
             "currentWorkingDirectory": cwd,
             "searchTerm": tokens.last ?? "",
-            "environmentVariables": [String: String](),
+            "environmentVariables": environment(in: context),
             "sshPrefix": "",
             "currentProcess": "zsh",
         ]
         let executeValue = JSValue(object: execute, in: context)
         guard let promise = fn.call(withArguments: [tokens, executeValue as Any, generatorContext]) else { return [] }
         return awaitValue(promise, in: context).map(suggestions(from:)) ?? []
+    }
+
+    /// Only HOME: `ssh`, `j`, `wd` and other specs find their files with it, and the shell's own
+    /// variables are not known here. It is not enumerable, so that `echo $` and `env`, which list
+    /// all variables, don't offer it as the only one.
+    private func environment(in context: JSContext) -> JSValue {
+        let variables = JSValue(newObjectIn: context)!
+        variables.defineProperty("HOME", descriptor: [JSPropertyDescriptorValueKey: NSHomeDirectory()])
+        return variables
     }
 
     func queryTerm(_ fn: JSValue, token: String) -> String? {

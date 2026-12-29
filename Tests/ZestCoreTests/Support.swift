@@ -57,7 +57,10 @@ enum Fixtures {
     ])
 
     static func engine(
-        shell: [String: String] = ["git branch": "main\nfeature/x\n", "list-items": "a,b", "other-items": "x,y"],
+        shell: [String: String] = [
+            "git branch": "main\nfeature/x\n", "list-items": "a,b", "other-items": "x,y",
+            "cat \(NSHomeDirectory())/items": "h,i",
+        ],
         usage: UsageStore? = nil
     ) -> Engine {
         let runner = GeneratorRunner(shell: FakeShell(outputs: shell))

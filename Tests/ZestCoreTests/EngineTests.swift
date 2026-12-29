@@ -286,6 +286,12 @@ import Testing
         #expect(engine.names("jst custom ") == ["x", "y"])
     }
 
+    /// `ssh`, `j`, `wd` and others read files in the home folder. `echo $` and `env` list every
+    /// variable they get, so HOME must not show up there as the only one.
+    @Test func javaScriptGeneratorsKnowTheHomeFolder() {
+        #expect(engine.names("jst home ") == ["h", "i"])
+    }
+
     @Test func specThatLoadsAnotherSpec() {
         #expect(engine.names("speedy ch").first == "checkout")
     }

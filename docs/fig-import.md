@@ -56,4 +56,5 @@ node tools/import-fig/check-schema.mjs
 
 The `.js` companions run inside JavaScriptCore with no access to files or the network. They can run
 shell commands only through `executeShellCommand`, which zest implements with the same timeout as
-other generators. About 250 of the 1,500 specs have a companion.
+other generators. Of Fig's `environmentVariables` they get only `HOME`, which does not show up when a
+script lists them. About 250 of the 1,500 specs have a companion.

@@ -1,5 +1,5 @@
 # Imported from withfig/autocomplete (MIT). You can edit this file; see docs/adding-a-command.md.
-name: autojump
+name: j
 description: A faster way to navigate your filesystem
 options:
   - name:

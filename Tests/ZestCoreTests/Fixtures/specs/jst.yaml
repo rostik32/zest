@@ -11,3 +11,8 @@ subcommands:
       name: item
       generators:
         js: { custom: 1 }
+  - name: home
+    args:
+      name: item
+      generators:
+        js: { custom: 2 }
